@@ -38,6 +38,9 @@ orders:
   submit-interval: PT10S
   sync-interval: PT2M
 
+refills:
+  sync-interval: PT10M
+
 app:
   scheduling:
     enabled: true

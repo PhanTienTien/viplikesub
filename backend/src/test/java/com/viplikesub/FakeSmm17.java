@@ -40,6 +40,9 @@ public final class FakeSmm17 {
 	private final Map<String, String> statuses = new ConcurrentHashMap<>();
 	private final java.util.concurrent.atomic.AtomicLong nextOrder = new java.util.concurrent.atomic.AtomicLong(900_000);
 
+	private final Map<String, String> refillStatuses = new ConcurrentHashMap<>();
+	private final java.util.concurrent.atomic.AtomicLong nextRefill = new java.util.concurrent.atomic.AtomicLong(70_000);
+
 	/** Mã đặc biệt: đóng kết nối không trả gì (mô phỏng mất kết nối SAU khi đã gửi request). */
 	public static final int DROP_CONNECTION = -1;
 
@@ -66,6 +69,7 @@ public final class FakeSmm17 {
 	public void reset() {
 		responses.clear();
 		statuses.clear();
+		refillStatuses.clear();
 		synchronized (requests) {
 			requests.clear();
 		}
@@ -85,6 +89,14 @@ public final class FakeSmm17 {
 	public void status(String partnerOrderId, String status, long remains) {
 		statuses.put(partnerOrderId, "{\"charge\":\"1.2345\",\"start_count\":\"100\",\"status\":\"" + status
 				+ "\",\"remains\":\"" + remains + "\",\"currency\":\"VND\"}");
+	}
+
+	public void refillStatus(String refillId, String status) {
+		refillStatuses.put(refillId, status);
+	}
+
+	public long countAction(String action, String param, String value) {
+		return requests().stream().filter(r -> action.equals(r.get("action")) && value.equals(r.get(param))).count();
 	}
 
 	public void statusError(String partnerOrderId) {
@@ -139,6 +151,20 @@ public final class FakeSmm17 {
 					}
 					sb.append('"').append(ids[i]).append("\":")
 							.append(statuses.getOrDefault(ids[i], "{\"error\":\"Incorrect order ID\"}"));
+				}
+				r = Response.json(sb.append('}').toString());
+			} else if (r == null && action.equals("refill")) {
+				r = Response.json("{\"refill\":" + nextRefill.incrementAndGet() + "}");
+			} else if (r == null && action.equals("refill_status")) {
+				StringBuilder sb = new StringBuilder("{");
+				String[] ids = form.getOrDefault("refills", form.getOrDefault("refill", "")).split(",");
+				for (int i = 0; i < ids.length; i++) {
+					if (i > 0) {
+						sb.append(',');
+					}
+					String st = refillStatuses.get(ids[i]);
+					sb.append('"').append(ids[i]).append("\":")
+							.append(st == null ? "{\"error\":\"Incorrect refill ID\"}" : "{\"status\":\"" + st + "\"}");
 				}
 				r = Response.json(sb.append('}').toString());
 			} else if (r == null) {

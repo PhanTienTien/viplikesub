@@ -99,6 +99,9 @@ export function AdminLayout() {
               </span>
             ) : null}
           </NavLink>
+          <NavLink to="/admin/bao-hanh" className={navClass}>
+            Bảo hành
+          </NavLink>
           <NavLink to="/admin/nguoi-dung" className={navClass}>
             Người dùng
           </NavLink>

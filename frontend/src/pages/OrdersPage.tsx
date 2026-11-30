@@ -1,10 +1,40 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { shopApi } from '../api/endpoints'
-import { Card, Empty, ErrorNote, PageTitle, Pagination, Status } from '../components/ui'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { shopApi, type CustomerOrder } from '../api/endpoints'
+import { Button, Card, Empty, ErrorNote, PageTitle, Pagination, Status } from '../components/ui'
 import { td, tdNum, th } from '../components/table'
 import { formatDate, formatUnitPrice, formatVnd } from '../lib/format'
-import { orderStatus } from '../lib/labels'
+import { orderStatus, refillState } from '../lib/labels'
+
+/** Bảo hành: nút chỉ hiện khi đủ điều kiện; không đụng ví. */
+function RefillCell({ order }: { order: CustomerOrder }) {
+  const qc = useQueryClient()
+  const refill = useMutation({
+    mutationFn: () => shopApi.refill(order.id),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['shop', 'orders'] }),
+  })
+  if (!order.refillSupported) return null
+  const last = order.lastRefill
+  return (
+    <div className="mt-1 flex flex-col items-start gap-1" data-testid={`refill-${order.id}`}>
+      {last ? (
+        <span className="text-xs">
+          <Status tone={refillState[last.state].tone}>{refillState[last.state].label}</Status>
+          {last.partnerStatus ? <span className="ml-1 text-stone-500">({last.partnerStatus})</span> : null}
+          {last.error && (last.state === 'REJECTED' || last.state === 'FAILED') ? <span className="block text-stone-500">{last.error}</span> : null}
+        </span>
+      ) : null}
+      {order.refillAvailable ? (
+        <Button size="sm" variant="secondary" disabled={refill.isPending} onClick={() => refill.mutate()}>
+          {refill.isPending ? 'Đang gửi…' : 'Bảo hành'}
+        </Button>
+      ) : order.refillAvailableAt ? (
+        <span className="text-xs text-stone-500 tabular-nums">Bảo hành được sau {formatDate(order.refillAvailableAt)}</span>
+      ) : null}
+      <ErrorNote error={refill.error} />
+    </div>
+  )
+}
 
 export function OrdersPage() {
   const [page, setPage] = useState(0)
@@ -38,6 +68,12 @@ export function OrdersPage() {
                         <p className="truncate text-xs text-stone-500" title={o.link}>
                           {o.link}
                         </p>
+                        {o.comments ? (
+                          <details className="mt-1 text-xs text-stone-600">
+                            <summary className="cursor-pointer">Bình luận ({o.quantity})</summary>
+                            <p className="mt-1 whitespace-pre-line">{o.comments}</p>
+                          </details>
+                        ) : null}
                       </td>
                       <td className={tdNum}>
                         {o.quantity.toLocaleString('vi-VN')}
@@ -50,6 +86,7 @@ export function OrdersPage() {
                       <td className={td}>
                         <Status tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Status>
                         {o.refunded && o.refunded !== '0.00' ? <p className="mt-0.5 text-xs text-emerald-700 tabular-nums">Đã hoàn {formatVnd(o.refunded)}</p> : null}
+                        <RefillCell order={o} />
                       </td>
                       <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>{formatDate(o.createdAt)}</td>
                     </tr>

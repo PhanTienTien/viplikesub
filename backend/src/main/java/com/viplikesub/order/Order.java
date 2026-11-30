@@ -48,6 +48,10 @@ public class Order {
 	@Column(length = 500)
 	private String note;
 
+	/** Bình luận gửi đối tác (chỉ Custom Comments), mỗi dòng 1 bình luận. */
+	@Column(columnDefinition = "TEXT")
+	private String comments;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private OrderStatus status;
@@ -70,7 +74,7 @@ public class Order {
 	}
 
 	Order(Long userId, Long packageId, String productName, String packageName, String link, long quantity,
-			BigDecimal unitPrice, BigDecimal total, String note, LocalDateTime now) {
+			BigDecimal unitPrice, BigDecimal total, String note, String comments, LocalDateTime now) {
 		this.userId = userId;
 		this.packageId = packageId;
 		this.productName = productName;
@@ -80,6 +84,7 @@ public class Order {
 		this.unitPrice = unitPrice;
 		this.total = total;
 		this.note = note;
+		this.comments = comments;
 		this.status = OrderStatus.QUEUED;
 		this.createdAt = now;
 		this.updatedAt = now;
@@ -141,6 +146,10 @@ public class Order {
 
 	public String getNote() {
 		return note;
+	}
+
+	public String getComments() {
+		return comments;
 	}
 
 	public OrderStatus getStatus() {

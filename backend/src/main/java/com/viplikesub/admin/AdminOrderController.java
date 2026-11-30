@@ -32,6 +32,8 @@ import com.viplikesub.order.ReviewService;
 import com.viplikesub.order.Submission;
 import com.viplikesub.order.SubmissionRepository;
 import com.viplikesub.order.SubmissionState;
+import com.viplikesub.refill.RefillRequest;
+import com.viplikesub.refill.RefillRequestRepository;
 import com.viplikesub.user.User;
 import com.viplikesub.user.UserRepository;
 
@@ -53,10 +55,12 @@ public class AdminOrderController {
 	private final UserRepository users;
 	private final ServicePackageRepository packages;
 	private final ReviewService review;
+	private final RefillRequestRepository refills;
 
 	public AdminOrderController(OrderRepository orders, SubmissionRepository submissions,
 			OrderRefundRepository refunds, UserRepository users, ServicePackageRepository packages,
-			ReviewService review) {
+			ReviewService review, RefillRequestRepository refills) {
+		this.refills = refills;
 		this.orders = orders;
 		this.submissions = submissions;
 		this.refunds = refunds;
@@ -69,8 +73,8 @@ public class AdminOrderController {
 			String partnerServiceId, String link, long quantity, String unitPrice, String total, OrderStatus status,
 			String note, String partnerCharge, Long startCount, Long remains, SubmissionState submissionState,
 			String partnerOrderId, int attempts, int maxAttempts, String nextAttemptAt, String lastError,
-			int syncFailures, String lastSyncedAt, String refunded, String refundKind, String createdAt,
-			String updatedAt) {
+			int syncFailures, String lastSyncedAt, String refunded, String refundKind, String comments,
+			String refillState, String refillPartnerStatus, String createdAt, String updatedAt) {
 	}
 
 	public record ReasonRequest(
@@ -99,8 +103,10 @@ public class AdminOrderController {
 		Map<Long, ServicePackage> pk = packages
 				.findAllById(p.getContent().stream().map(Order::getPackageId).distinct().toList()).stream()
 				.collect(Collectors.toMap(ServicePackage::getId, Function.identity()));
+		Map<Long, RefillRequest> rf = ids.isEmpty() ? Map.of()
+				: refills.latestFor(ids).stream().collect(Collectors.toMap(RefillRequest::getOrderId, Function.identity()));
 		return PageResponse.of(p, o -> view(o, subs.get(o.getId()), refs.get(o.getId()), us.get(o.getUserId()),
-				pk.get(o.getPackageId())));
+				pk.get(o.getPackageId()), rf.get(o.getId())));
 	}
 
 	@GetMapping("/needs-review-count")
@@ -126,7 +132,8 @@ public class AdminOrderController {
 		return Map.of("partnerStatus", review.attach(me.id(), id, req.partnerOrderId(), req.reason()).status());
 	}
 
-	private static AdminOrderResponse view(Order o, Submission s, OrderRefund r, User u, ServicePackage p) {
+	private static AdminOrderResponse view(Order o, Submission s, OrderRefund r, User u, ServicePackage p,
+			RefillRequest rf) {
 		return new AdminOrderResponse(o.getId(), o.getUserId(), u == null ? null : u.getUsername(), o.getProductName(),
 				o.getPackageName(), p == null ? null : p.getPartnerServiceId(), o.getLink(), o.getQuantity(),
 				o.getUnitPrice().stripTrailingZeros().toPlainString(), Money.str(o.getTotal()), o.getStatus(),
@@ -136,6 +143,7 @@ public class AdminOrderController {
 				s == null ? 0 : s.getMaxAttempts(), s == null ? null : Times.iso(s.getNextAttemptAt()),
 				s == null ? null : s.getLastError(), s == null ? 0 : s.getSyncFailures(),
 				s == null ? null : Times.iso(s.getLastSyncedAt()), r == null ? null : Money.str(r.getAmount()),
-				r == null ? null : r.getKind().name(), Times.iso(o.getCreatedAt()), Times.iso(o.getUpdatedAt()));
+				r == null ? null : r.getKind().name(), o.getComments(), rf == null ? null : rf.getState().name(),
+				rf == null ? null : rf.getPartnerStatus(), Times.iso(o.getCreatedAt()), Times.iso(o.getUpdatedAt()));
 	}
 }
