@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -71,6 +72,16 @@ public class AdminUserController {
 	public void unlock(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
 			@Valid @RequestBody ReasonRequest req) {
 		service.setLocked(me.id(), id, false, req.reason());
+	}
+
+	public record TierRequest(@NotNull(message = "Chọn cấp khách") Tier tier,
+			@NotBlank(message = "Vui lòng nhập lý do") @Size(max = 500, message = "Lý do quá dài") String reason) {
+	}
+
+	@PutMapping("/{id}/tier")
+	public void setTier(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+			@Valid @RequestBody TierRequest req) {
+		service.setTier(me.id(), id, req.tier(), req.reason());
 	}
 
 	@PostMapping("/{id}/adjust")

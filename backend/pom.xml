@@ -157,6 +157,14 @@
 						<configuration>
 							<targetClasses>
 								<param>com.viplikesub.wallet.*</param>
+								<param>com.viplikesub.catalog.Pricing</param>
+								<param>com.viplikesub.catalog.ImportService</param>
+								<param>com.viplikesub.catalog.PackageAdminService</param>
+								<param>com.viplikesub.partner.KeyMasker</param>
+								<param>com.viplikesub.partner.LenientJson</param>
+								<param>com.viplikesub.partner.Smm17Client</param>
+								<param>com.viplikesub.partner.PartnerConfigValidator</param>
+								<param>com.viplikesub.partner.snapshot.CatalogRefreshService</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.viplikesub.*</param>

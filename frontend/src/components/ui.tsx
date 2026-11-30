@@ -154,6 +154,79 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-8 text-center text-sm text-stone-500">{children}</p>
 }
 
+/** Hộp thoại chung (form sửa...). */
+export function Modal({
+  open,
+  title,
+  children,
+  onClose,
+  wide,
+}: {
+  open: boolean
+  title: string
+  children: ReactNode
+  onClose: () => void
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    else if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      className={cx(
+        'm-auto rounded-lg border border-stone-200 p-0 backdrop:bg-stone-900/40',
+        wide ? 'w-[min(44rem,calc(100vw-2rem))]' : 'w-[min(28rem,calc(100vw-2rem))]',
+      )}
+    >
+      <div className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto p-5">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {open ? children : null}
+      </div>
+    </dialog>
+  )
+}
+
+export function Select({
+  label,
+  value,
+  onChange,
+  children,
+  className,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  children: ReactNode
+  className?: string
+}) {
+  const id = useId()
+  return (
+    <div className={cx('flex flex-col gap-1.5', className)}>
+      <label htmlFor={id} className="text-sm font-medium text-stone-700">
+        {label}
+      </label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-10 rounded-md border border-stone-300 bg-white px-3 text-sm">
+        {children}
+      </select>
+    </div>
+  )
+}
+
+export function Checkbox({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className={cx('inline-flex items-center gap-2 text-sm', disabled && 'text-stone-400')}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-accent" />
+      {label}
+    </label>
+  )
+}
+
 /** Hộp thoại xác nhận. Khi requireReason, nút xác nhận chỉ bật khi đã nhập lý do. */
 export function ConfirmDialog({
   open,
