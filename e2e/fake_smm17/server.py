@@ -4,7 +4,9 @@ POST /api/v2 (form: key, action) -> JSON; số trả dạng chuỗi như đối 
 
 Điều khiển từ test (chỉ loopback):
   POST /__control  {"services": [...]} | {"services_status": 500} | {"balance": "123"} | {"reset": true}
-  GET  /__requests -> {"services": n, "balance": n}
+                   {"add_status": 500 | null} | {"add_error": "msg" | null} | {"statuses": {"<mã>": {...}}}
+  GET  /__requests -> {"services": n, "balance": n, ...}
+  GET  /__orders   -> [{"order": "...", "link": "...", "service": "...", "quantity": "..."}]
 
 Cách chạy: python -I server.py <port> <api_key>
 """
@@ -26,7 +28,8 @@ _state: dict = {}
 def _reset() -> None:
     with _lock:
         _state.clear()
-        _state.update({"services": [], "services_status": None, "balance": DEFAULT_BALANCE, "requests": {}})
+        _state.update({"services": [], "services_status": None, "balance": DEFAULT_BALANCE, "requests": {},
+                       "add_status": None, "add_error": None, "statuses": {}, "orders": [], "next_order": 500000})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,6 +54,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__requests":
             with _lock:
                 self._send(200, dict(_state["requests"]))
+        elif self.path == "/__orders":
+            with _lock:
+                self._send(200, list(_state["orders"]))
         else:
             self._send(404, {"error": "not found"})
 
@@ -60,9 +66,11 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("reset"):
                 _reset()
             with _lock:
-                for k in ("services", "services_status", "balance"):
+                for k in ("services", "services_status", "balance", "add_status", "add_error"):
                     if k in data:
                         _state[k] = data[k]
+                if "statuses" in data:
+                    _state["statuses"].update(data["statuses"])
             self._send(200, {"ok": True})
             return
 
@@ -85,6 +93,33 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, state["services"])
         elif action == "balance":
             self._send(200, {"balance": state["balance"], "currency": "VND"})
+        elif action == "add":
+            if state["add_status"]:
+                self._send(int(state["add_status"]), b"Internal Server Error")
+            elif state["add_error"]:
+                self._send(200, {"error": state["add_error"]})
+            else:
+                with _lock:
+                    _state["next_order"] += 1
+                    oid = _state["next_order"]
+                    _state["orders"].append({"order": str(oid), "link": form.get("link"),
+                                             "service": form.get("service"), "quantity": form.get("quantity"),
+                                             "params": sorted(form.keys())})
+                self._send(200, {"order": oid})
+        elif action == "status":
+            ids = (form.get("orders") or form.get("order") or "").split(",")
+            created = {o["order"]: o for o in state["orders"]}
+            out = {}
+            for i in ids:
+                st = state["statuses"].get(i)
+                if st:
+                    out[i] = st
+                elif i in created:  # đơn giả đã tạo, test chưa đặt trạng thái: giống đối tác thật
+                    out[i] = {"charge": "0", "start_count": "0", "status": "Pending",
+                              "remains": created[i]["quantity"], "currency": "VND"}
+                else:
+                    out[i] = {"error": "Incorrect order ID"}
+            self._send(200, out)
         else:
             self._send(200, {"error": "Incorrect request"})
 

@@ -58,7 +58,7 @@ Biến môi trường bắt buộc: xem `.claude/docs/security.md`. Không bao g
 ## 4. Tóm tắt logic cốt lõi
 
 - Tiền: giá gói lưu THEO ĐƠN VỊ, kiểu `DECIMAL(18,4)`. Giá khi nhập = `rate / 1000 × (1 + lãi)` làm tròn LÊN 0,01đ
-  (lãi mặc định 30%). Không bao giờ làm tròn giá đơn vị lên 1đ. Tiền đơn làm tròn 2 số lẻ.
+  (lãi mặc định 30%). Không bao giờ làm tròn giá đơn vị lên 1đ. Tiền đơn = giá × số lượng, làm tròn LÊN 0,01đ.
   Chi tiết: `.claude/docs/pricing.md`.
 - Đặt đơn: kiểm tra (đối tác đang bật, số dư smm17 trên ngưỡng dừng, dữ liệu hợp lệ) → trừ ví + tạo đơn + tạo bản ghi
   "chờ gửi" trong MỘT transaction, không gọi mạng. Worker (~10 giây) gửi sau khi commit, claim bằng UPDATE có điều kiện

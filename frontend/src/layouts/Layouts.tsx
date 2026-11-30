@@ -1,4 +1,6 @@
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { adminOrderApi } from '../api/endpoints'
 import { useAuth } from '../auth/useAuth'
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -25,7 +27,7 @@ export function RequireAuth({ admin }: { admin?: boolean }) {
   const { session } = useAuth()
   const location = useLocation()
   if (!session) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname }} />
-  if (admin && session.role !== 'ADMIN') return <Navigate to="/vi" replace />
+  if (admin && session.role !== 'ADMIN') return <Navigate to="/dich-vu" replace />
   return <Outlet />
 }
 
@@ -38,6 +40,12 @@ export function CustomerLayout() {
           <div className="flex items-center gap-1 sm:gap-4">
             <span className="mr-2 font-semibold text-stone-900">viplikesub</span>
             <nav className="flex gap-1">
+              <NavLink to="/dich-vu" className={navClass}>
+                Dịch vụ
+              </NavLink>
+              <NavLink to="/don-hang" className={navClass}>
+                Đơn hàng
+              </NavLink>
               <NavLink to="/vi" className={navClass}>
                 Ví
               </NavLink>
@@ -62,6 +70,9 @@ export function CustomerLayout() {
 }
 
 export function AdminLayout() {
+  const location = useLocation()
+  const reviewing = location.pathname === '/admin/don-hang' && location.search.includes('NEEDS_REVIEW')
+  const review = useQuery({ queryKey: ['admin', 'needs-review-count'], queryFn: adminOrderApi.needsReviewCount, refetchInterval: 30_000 })
   return (
     <div className="min-h-dvh">
       <header className="border-b border-stone-200 bg-white">
@@ -77,6 +88,17 @@ export function AdminLayout() {
       </header>
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:flex-row">
         <nav className="flex shrink-0 flex-wrap gap-1 md:w-48 md:flex-col md:flex-nowrap" aria-label="Quản trị">
+          <NavLink to="/admin/don-hang" end className={({ isActive }) => navClass({ isActive: isActive && !reviewing })}>
+            Đơn hàng
+          </NavLink>
+          <NavLink to="/admin/don-hang?status=NEEDS_REVIEW" className={() => navClass({ isActive: reviewing })}>
+            Đơn cần kiểm tra
+            {review.data && review.data.count > 0 ? (
+              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 tabular-nums" data-testid="review-count">
+                {review.data.count}
+              </span>
+            ) : null}
+          </NavLink>
           <NavLink to="/admin/nguoi-dung" className={navClass}>
             Người dùng
           </NavLink>
@@ -113,7 +135,7 @@ export function AdminLayout() {
 
 export function AuthLayout() {
   const { session } = useAuth()
-  if (session) return <Navigate to={session.role === 'ADMIN' ? '/admin' : '/vi'} replace />
+  if (session) return <Navigate to={session.role === 'ADMIN' ? '/admin' : '/dich-vu'} replace />
   return (
     <div className="flex min-h-dvh items-start justify-center px-4 pt-16 sm:pt-24">
       <div className="w-full max-w-sm">

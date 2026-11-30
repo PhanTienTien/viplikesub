@@ -22,6 +22,8 @@ def register(page: Page, base_url: str) -> tuple[str, str]:
     page.get_by_label("Mật khẩu", exact=True).fill(password)
     page.get_by_label("Nhập lại mật khẩu").fill(password)
     page.get_by_role("button", name="Đăng ký").click()
+    expect(page).to_have_url(re.compile(r"/dich-vu$"))
+    page.get_by_role("link", name="Ví").click()
     expect(page).to_have_url(re.compile(r"/vi$"))
     return username, password
 
@@ -103,6 +105,6 @@ def test_customer_cannot_open_admin(browser: Browser, stack) -> None:
     page = ctx.new_page()
     register(page, stack.base_url)
     page.goto(f"{stack.base_url}/admin/nguoi-dung")
-    expect(page).to_have_url(re.compile(r"/vi$"))
+    expect(page).to_have_url(re.compile(r"/dich-vu$"))
     expect(page.get_by_role("link", name="Quản trị")).to_have_count(0)
     ctx.close()
