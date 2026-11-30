@@ -1,0 +1,5 @@
+# Script shell chạy trên máy chủ Linux: luôn dùng LF.
+*.sh text eol=lf
+mvnw text eol=lf
+deploy/Caddyfile text eol=lf
+frontend/Caddyfile.static text eol=lf

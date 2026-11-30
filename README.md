@@ -8,8 +8,12 @@ Website SMM panel tiếng Việt (VNĐ) bán lại dịch vụ của smm17.net. 
 backend/    Spring Boot 4.2, Java 21, MySQL 8, Flyway
 frontend/   React + Vite + TypeScript + Tailwind + TanStack Query
 e2e/        Playwright (Python)
-deploy/     docker-compose.dev.yml, .env.example
+deploy/     docker-compose.yml (production: caddy, frontend, backend, mysql), Caddyfile, .env.example,
+            docker-compose.dev.yml (chỉ MySQL cho dev), README.md (hướng dẫn deploy)
+scripts/    check-prod-config.sh, backup-db.sh, restore-db.sh, test-check-prod-config.sh
 ```
+
+Deploy production: xem [deploy/README.md](deploy/README.md).
 
 ## Chạy trên máy dev
 

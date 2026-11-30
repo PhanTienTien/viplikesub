@@ -1,0 +1,20 @@
+# Caddy bên trong image frontend: chỉ phục vụ file tĩnh của SPA trên cổng 80 (mạng nội bộ).
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	root * /srv
+	encode zstd gzip
+
+	# File có hash trong tên: cache lâu. index.html: không cache để bản mới có hiệu lực ngay.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	header /index.html Cache-Control "no-cache"
+
+	# SPA: đường dẫn không phải file → index.html.
+	try_files {path} /index.html
+	header -Server
+	file_server
+}

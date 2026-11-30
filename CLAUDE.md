@@ -9,8 +9,8 @@ cho khách lẻ, tính bằng VNĐ. Nguồn hàng duy nhất là smm17.net qua S
 của khách, gửi đơn sang smm17, theo dõi trạng thái, hoàn tiền đúng và bảo hành (refill). Không có bot, không có đối tác
 khác, không có đối tác giả lập, không có hệ thống tự động hoá nào khác.
 
-Trạng thái: đang làm theo từng checkpoint (xem `.claude/docs/workflow.md`). CP1–CP5 đã có code (tài khoản, ví, danh mục,
-đặt đơn, đồng bộ, hoàn tiền, Custom Comments, bảo hành, tổng quan, Telegram, cài đặt). Còn CP6 (deploy) và CP7 (chạy thật).
+Trạng thái: đang làm theo từng checkpoint (xem `.claude/docs/workflow.md`). CP1–CP6 đã có code (tài khoản, ví, danh mục,
+đặt đơn, đồng bộ, hoàn tiền, Custom Comments, bảo hành, tổng quan, Telegram, cài đặt, bộ deploy). Còn CP7 (chạy thật).
 
 ## 2. Công nghệ
 
@@ -49,9 +49,12 @@ python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt && playwright install chromium
 python -I -m pytest                             # tự build, MySQL tạm + backend + frontend mới, chạy xong tự dọn
 
-# Deploy
-scripts/check-prod-config.sh deploy/.env        # bắt buộc qua trước mọi lần deploy
-docker compose -f deploy/docker-compose.yml up -d --build
+# Deploy (chi tiết: deploy/README.md) — đúng 4 service: caddy, frontend, backend, mysql
+scripts/check-prod-config.sh deploy/.env        # bắt buộc "ĐẠT" trước mọi lần deploy
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+scripts/backup-db.sh                            # cron 3 giờ sáng trên máy chủ, giữ 14 ngày
+scripts/restore-db.sh <file.sql.gz>
+bash scripts/test-check-prod-config.sh          # kiểm thử script kiểm tra cấu hình
 ```
 
 Biến môi trường bắt buộc: xem `.claude/docs/security.md`. Không bao giờ commit giá trị thật; `deploy/.env.example` chỉ chứa giá trị mẫu.
