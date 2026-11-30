@@ -6,7 +6,18 @@ spring:
     username: test
     password: test
 
+# base-url của smm17 được IntegrationTest trỏ sang server giả loopback (FakeSmm17). Không test nào gọi đối tác thật.
+partner:
+  smm17:
+    # Mặc định trỏ loopback cổng 9 (không có gì lắng nghe) để test nào quên dùng server giả cũng không ra ngoài.
+    base-url: http://127.0.0.1:9/api/v2
+    enabled: true
+    api-key: test-key-S3CRET-0001
+    read-timeout: 3s
+
 app:
+  scheduling:
+    enabled: false
   jwt:
     secret: test-secret-0123456789abcdef-0123456789abcdef
   admin-bootstrap:

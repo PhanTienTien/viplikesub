@@ -94,6 +94,10 @@ public class User {
 		return tier;
 	}
 
+	public void setTier(Tier tier) {
+		this.tier = tier;
+	}
+
 	public boolean isLocked() {
 		return locked;
 	}

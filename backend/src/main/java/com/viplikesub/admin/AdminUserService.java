@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.viplikesub.audit.AuditService;
 import com.viplikesub.common.ApiException;
 import com.viplikesub.common.Money;
+import com.viplikesub.user.Tier;
 import com.viplikesub.user.User;
 import com.viplikesub.user.UserRepository;
 import com.viplikesub.user.UserRow;
@@ -56,6 +57,21 @@ public class AdminUserService {
 			u.bumpTokenVersion();
 		}
 		audit.record(adminId, locked ? "USER_LOCK" : "USER_UNLOCK", "user", userId, r, null);
+	}
+
+	@Transactional
+	public void setTier(Long adminId, Long userId, Tier tier, String reason) {
+		String r = requireReason(reason);
+		User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("Không tìm thấy người dùng"));
+		if (tier == null) {
+			throw ApiException.field("tier", "Chọn cấp khách");
+		}
+		if (u.getTier() == tier) {
+			throw ApiException.conflict("no_change", "Khách đã ở cấp này");
+		}
+		Tier from = u.getTier();
+		u.setTier(tier);
+		audit.record(adminId, "USER_TIER", "user", userId, r, "from=" + from + ";to=" + tier);
 	}
 
 	@Transactional
