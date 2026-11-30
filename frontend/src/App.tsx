@@ -5,6 +5,7 @@ import { WalletPage } from './pages/WalletPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
+import { RefillsPage } from './pages/admin/RefillsPage'
 import { AccountPage } from './pages/AccountPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { TopupsPage } from './pages/admin/TopupsPage'
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="nap-tien" element={<TopupsPage />} />
             <Route path="ngan-hang" element={<BankPage />} />
             <Route path="don-hang" element={<AdminOrdersPage />} />
+            <Route path="bao-hanh" element={<RefillsPage />} />
             <Route path="san-pham" element={<PackagesPage />} />
             <Route path="danh-muc" element={<CategoriesPage />} />
             <Route path="dich-vu-doi-tac" element={<PartnerServicesPage />} />

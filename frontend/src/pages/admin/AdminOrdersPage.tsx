@@ -5,7 +5,7 @@ import { adminOrderApi, type AdminOrder, type OrderStatus } from '../../api/endp
 import { Button, Card, ConfirmDialog, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
 import { td, tdNum, th } from '../../components/table'
 import { formatDate, formatUnitPrice, formatVnd } from '../../lib/format'
-import { orderStatus, submissionState } from '../../lib/labels'
+import { orderStatus, refillState, submissionState } from '../../lib/labels'
 
 type Action = { kind: 'refund' | 'retry' | 'attach'; order: AdminOrder }
 
@@ -109,6 +109,18 @@ export function AdminOrdersPage() {
                           {o.link}
                         </p>
                         {o.note ? <p className="text-xs text-stone-500">Ghi chú khách: {o.note}</p> : null}
+                        {o.comments ? (
+                          <details className="text-xs text-stone-600">
+                            <summary className="cursor-pointer">Bình luận gửi đi ({o.quantity})</summary>
+                            <p className="whitespace-pre-line">{o.comments}</p>
+                          </details>
+                        ) : null}
+                        {o.refillState ? (
+                          <p className="text-xs text-stone-500">
+                            Bảo hành: {refillState[o.refillState].label}
+                            {o.refillPartnerStatus ? ` (${o.refillPartnerStatus})` : ''}
+                          </p>
+                        ) : null}
                       </td>
                       <td className={tdNum}>
                         {o.quantity.toLocaleString('vi-VN')}
