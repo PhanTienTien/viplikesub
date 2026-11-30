@@ -291,6 +291,7 @@ export interface ShopPackage {
   minQty: number
   maxQty: number
   refill: boolean
+  customComments: boolean
 }
 
 export interface ShopProduct {
@@ -314,6 +315,15 @@ export interface Quote {
   total: string
 }
 
+export type RefillState = 'REQUESTED' | 'SUBMITTED' | 'REJECTED' | 'FAILED'
+
+export interface RefillView {
+  state: RefillState
+  partnerStatus: string | null
+  error: string | null
+  createdAt: string
+}
+
 export interface CustomerOrder {
   id: number
   productName: string
@@ -327,6 +337,11 @@ export interface CustomerOrder {
   startCount: number | null
   remains: number | null
   note: string | null
+  comments: string | null
+  refillSupported: boolean
+  refillAvailable: boolean
+  refillAvailableAt: string | null
+  lastRefill: RefillView | null
   createdAt: string
   updatedAt: string
 }
@@ -357,6 +372,9 @@ export interface AdminOrder {
   lastSyncedAt: string | null
   refunded: string | null
   refundKind: 'FULL' | 'PARTIAL' | null
+  comments: string | null
+  refillState: RefillState | null
+  refillPartnerStatus: string | null
   createdAt: string
   updatedAt: string
 }
@@ -369,10 +387,12 @@ export interface OrderFilter {
 
 export const shopApi = {
   services: () => api<ShopCategory[]>('GET', '/api/services'),
-  quote: (packageId: number, quantity: number) => api<Quote>('POST', '/api/orders/quote', { body: { packageId, quantity } }),
-  place: (packageId: number, link: string, quantity: number, note: string) =>
-    api<CustomerOrder>('POST', '/api/orders', { body: { packageId, link, quantity, note: note || null } }),
+  quote: (packageId: number, quantity: number | null, comments: string | null) =>
+    api<Quote>('POST', '/api/orders/quote', { body: { packageId, quantity, comments } }),
+  place: (packageId: number, link: string, quantity: number | null, note: string, comments: string | null) =>
+    api<CustomerOrder>('POST', '/api/orders', { body: { packageId, link, quantity, note: note || null, comments } }),
   orders: (page: number) => api<Page<CustomerOrder>>('GET', '/api/orders', { query: { page, size: 20 } }),
+  refill: (id: number) => api<CustomerOrder>('POST', `/api/orders/${id}/refill`),
 }
 
 export const adminOrderApi = {
@@ -382,4 +402,22 @@ export const adminOrderApi = {
   retry: (id: number, reason: string) => api<void>('POST', `/api/admin/orders/${id}/review/retry`, { body: { reason } }),
   attach: (id: number, partnerOrderId: string, reason: string) =>
     api<{ partnerStatus: string }>('POST', `/api/admin/orders/${id}/review/attach`, { body: { partnerOrderId, reason } }),
+}
+
+export interface AdminRefill {
+  id: number
+  orderId: number
+  userId: number
+  username: string
+  state: RefillState
+  partnerRefillId: string | null
+  partnerStatus: string | null
+  error: string | null
+  createdAt: string
+  lastSyncedAt: string | null
+}
+
+export const adminRefillApi = {
+  list: (state: RefillState | undefined, page: number) =>
+    api<Page<AdminRefill>>('GET', '/api/admin/refills', { query: { state, page, size: 20 } }),
 }

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -65,7 +66,9 @@ public class OrderService {
 		this.submissions = submissions;
 	}
 
-	public record Quote(ServicePackage pkg, Product product, BigDecimal unitPrice, BigDecimal total) {
+	/** comments = null với gói Default. quantity = số dòng bình luận với gói Custom Comments. */
+	public record Quote(ServicePackage pkg, Product product, BigDecimal unitPrice, long quantity, BigDecimal total,
+			List<String> comments) {
 	}
 
 	/** Tổng tiền = giá đơn vị × số lượng, làm tròn LÊN 0,01đ. */
@@ -74,17 +77,28 @@ public class OrderService {
 	}
 
 	@Transactional(readOnly = true)
-	public Quote quote(Long userId, Long packageId, Long quantity) {
+	public Quote quote(Long userId, Long packageId, Long quantity, String rawComments) {
 		Tier tier = user(userId).getTier();
 		ServicePackage p = sellablePackage(packageId);
 		Product product = products.findById(p.getProductId()).orElseThrow();
-		long q = requireQuantity(p, quantity);
+		List<String> comments = null;
+		long q;
+		if (isCustomComments(p)) {
+			// Số lượng = số dòng bình luận; số khách gửi lên bị bỏ qua.
+			comments = CommentList.require(rawComments);
+			q = requireQuantity(p, (long) comments.size(), "comments");
+		} else {
+			if (rawComments != null && !CommentList.parse(rawComments).isEmpty()) {
+				throw ApiException.field("comments", "Gói này không nhận danh sách bình luận");
+			}
+			q = requireQuantity(p, quantity, "quantity");
+		}
 		BigDecimal unit = p.priceFor(tier);
-		return new Quote(p, product, unit, total(unit, q));
+		return new Quote(p, product, unit, q, total(unit, q), comments);
 	}
 
 	@Transactional
-	public Order place(Long userId, Long packageId, String rawLink, Long quantity, String note) {
+	public Order place(Long userId, Long packageId, String rawLink, Long quantity, String note, String comments) {
 		// 1. Kiểm tra phía đối tác TRƯỚC khi trừ ví (không gọi mạng).
 		if (!partner.usable() || !partnerStatus.acceptsOrders()) {
 			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "maintenance", MAINTENANCE);
@@ -95,12 +109,13 @@ public class OrderService {
 		if (cleanNote != null && cleanNote.length() > MAX_NOTE) {
 			throw ApiException.field("note", "Ghi chú tối đa " + MAX_NOTE + " ký tự");
 		}
-		Quote q = quote(userId, packageId, quantity);
+		Quote q = quote(userId, packageId, quantity, comments);
 
 		// 3. Một transaction: tạo đơn → trừ ví (khoá ví, chặn âm) → hàng đợi gửi.
 		var now = Times.now();
 		Order order = orders.save(new Order(userId, q.pkg().getId(), q.product().getName(), q.pkg().getName(), link,
-				quantity, q.unitPrice(), q.total(), cleanNote, now));
+				q.quantity(), q.unitPrice(), q.total(), cleanNote, q.comments() == null ? null : CommentList.join(q.comments()),
+				now));
 		wallet.apply(userId, TxType.ORDER_DEBIT, q.total().negate(), "Đặt đơn #" + order.getId(), userId,
 				order.getId(), null);
 		submissions.save(new Submission(order.getId(), now));
@@ -121,11 +136,15 @@ public class OrderService {
 		return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Phiên đăng nhập không hợp lệ"));
 	}
 
-	/** Gói bán được: ACTIVE, loại Default (Custom Comments mở ở CP4), sản phẩm + danh mục đang hiện. */
+	static boolean isCustomComments(ServicePackage p) {
+		return PartnerService.TYPE_CUSTOM_COMMENTS.equals(p.getPartnerType());
+	}
+
+	/** Gói bán được: ACTIVE, loại Default / Custom Comments, sản phẩm + danh mục đang hiện. */
 	private ServicePackage sellablePackage(Long packageId) {
 		ServicePackage p = packageId == null ? null : packages.findById(packageId).orElse(null);
 		boolean ok = p != null && p.getStatus() == PackageStatus.ACTIVE
-				&& PartnerService.TYPE_DEFAULT.equals(p.getPartnerType());
+				&& PartnerService.isSellableType(p.getPartnerType());
 		if (ok) {
 			Product product = products.findById(p.getProductId()).orElse(null);
 			ok = product != null && product.isVisible()
@@ -137,9 +156,11 @@ public class OrderService {
 		return p;
 	}
 
-	private static long requireQuantity(ServicePackage p, Long quantity) {
+	private static long requireQuantity(ServicePackage p, Long quantity, String field) {
 		if (quantity == null || quantity < p.getMinQty() || quantity > p.getMaxQty()) {
-			throw ApiException.field("quantity", "Số lượng phải từ " + p.getMinQty() + " đến " + p.getMaxQty());
+			String what = field.equals("comments") ? "Số bình luận" : "Số lượng";
+			throw ApiException.field(field, what + " phải từ " + p.getMinQty() + " đến " + p.getMaxQty()
+					+ (quantity == null ? "" : " (hiện có " + quantity + ")"));
 		}
 		return quantity;
 	}

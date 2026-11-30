@@ -172,6 +172,9 @@
 								<param>com.viplikesub.order.RefundService</param>
 								<param>com.viplikesub.order.ReviewService</param>
 								<param>com.viplikesub.order.Submission</param>
+								<param>com.viplikesub.order.CommentList</param>
+								<param>com.viplikesub.refill.RefillService</param>
+								<param>com.viplikesub.refill.RefillSyncWorker</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.viplikesub.*</param>

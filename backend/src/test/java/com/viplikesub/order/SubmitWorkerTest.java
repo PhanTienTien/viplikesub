@@ -24,7 +24,7 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 	void sentStoresPartnerIdAndSendsOnlyAllowedParams() throws Exception {
 		Ready r = ready("100000");
 		String link = link();
-		Order o = orderService.place(r.customer().id(), r.pkg().getId(), link, 1000L, "GHI-CHU-BI-MAT");
+		Order o = orderService.place(r.customer().id(), r.pkg().getId(), link, 1000L, "GHI-CHU-BI-MAT", null);
 		FAKE.reset();
 		submitWorker.runOnce();
 

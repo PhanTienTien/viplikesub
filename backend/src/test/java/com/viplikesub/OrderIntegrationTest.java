@@ -70,8 +70,13 @@ public abstract class OrderIntegrationTest extends CatalogIntegrationTest {
 	}
 
 	protected Ready ready(String funds) throws Exception {
+		return ready(funds, "Default", "35", 100, 100000, false);
+	}
+
+	/** Gói đang bán theo loại / rate / giới hạn / bảo hành tuỳ chọn. */
+	protected Ready ready(String funds, String type, String rate, long min, long max, boolean refill) throws Exception {
 		int b = freshBase();
-		refreshWith(catalog(svc(b + 1, "Default", "35", 100, 100000, false)));
+		refreshWith(catalog(svc(b + 1, type, rate, min, max, refill)));
 		ServicePackage p = importOne(b + 1, "30");
 		packageAdmin.activate(adminId(), p.getId());
 		partnerStatus.check();
@@ -83,7 +88,7 @@ public abstract class OrderIntegrationTest extends CatalogIntegrationTest {
 	}
 
 	protected Order place(Ready r, String link, long quantity) {
-		return orderService.place(r.customer().id(), r.pkg().getId(), link, quantity, null);
+		return orderService.place(r.customer().id(), r.pkg().getId(), link, quantity, null, null);
 	}
 
 	protected Order order(Order o) {

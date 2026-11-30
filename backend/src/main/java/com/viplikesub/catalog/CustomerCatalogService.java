@@ -16,7 +16,7 @@ import com.viplikesub.partner.snapshot.PartnerService;
 import com.viplikesub.user.Tier;
 
 /**
- * Danh mục cho khách: chỉ gói ACTIVE loại Default, sản phẩm + danh mục đang hiện, giá theo cấp của khách. KHÔNG trả mã /
+ * Danh mục cho khách: chỉ gói ACTIVE loại Default / Custom Comments, sản phẩm + danh mục đang hiện, giá theo cấp của khách. KHÔNG trả mã /
  * tên / giá vốn đối tác.
  */
 @Service
@@ -33,7 +33,8 @@ public class CustomerCatalogService {
 		this.categories = categories;
 	}
 
-	public record PackageItem(Long id, String name, String unitPrice, long minQty, long maxQty, boolean refill) {
+	public record PackageItem(Long id, String name, String unitPrice, long minQty, long maxQty, boolean refill,
+			boolean customComments) {
 	}
 
 	public record ProductItem(Long id, String name, String description, List<PackageItem> packages) {
@@ -45,7 +46,7 @@ public class CustomerCatalogService {
 	@Transactional(readOnly = true)
 	public List<CategoryItem> list(Tier tier) {
 		List<ServicePackage> active = packages.findByStatus(PackageStatus.ACTIVE).stream()
-				.filter(p -> PartnerService.TYPE_DEFAULT.equals(p.getPartnerType()))
+				.filter(p -> PartnerService.isSellableType(p.getPartnerType()))
 				.sorted(Comparator.comparingInt(ServicePackage::getSortOrder).thenComparing(ServicePackage::getId))
 				.toList();
 		Map<Long, Product> prods = products.findAllById(active.stream().map(ServicePackage::getProductId).toList())
@@ -55,7 +56,8 @@ public class CustomerCatalogService {
 		for (ServicePackage p : active) {
 			if (prods.containsKey(p.getProductId())) {
 				byProduct.computeIfAbsent(p.getProductId(), k -> new ArrayList<>()).add(new PackageItem(p.getId(),
-						p.getName(), Money.unit(p.priceFor(tier)), p.getMinQty(), p.getMaxQty(), p.isRefillEnabled()));
+						p.getName(), Money.unit(p.priceFor(tier)), p.getMinQty(), p.getMaxQty(), p.isRefillEnabled(),
+						PartnerService.TYPE_CUSTOM_COMMENTS.equals(p.getPartnerType())));
 			}
 		}
 

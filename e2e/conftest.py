@@ -79,6 +79,10 @@ class Stack:
                                      headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=5).read()
 
+    def partner_refills(self) -> list[dict]:
+        """Các yêu cầu bảo hành server giả đã nhận."""
+        return json.loads(urllib.request.urlopen(f"{self.fake_url}/__refills", timeout=5).read())
+
     def partner_orders(self) -> list[dict]:
         """Các đơn server giả đã nhận qua action=add."""
         return json.loads(urllib.request.urlopen(f"{self.fake_url}/__orders", timeout=5).read())

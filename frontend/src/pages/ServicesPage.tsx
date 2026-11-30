@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { shopApi, type CustomerOrder, type ShopPackage, type ShopProduct } from '../api/endpoints'
-import { Button, Card, Empty, ErrorNote, Field, Modal, PageTitle, Select } from '../components/ui'
+import { Button, Card, Empty, ErrorNote, Field, Modal, PageTitle, Select, TextArea } from '../components/ui'
 import { fieldError } from '../components/table'
 import { formatUnitWithThousand, formatVnd } from '../lib/format'
 
@@ -121,19 +121,24 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
   const [link, setLink] = useState('')
   const [quantity, setQuantity] = useState(String(pkg.minQty))
   const [note, setNote] = useState('')
+  const [comments, setComments] = useState('')
   const [done, setDone] = useState<CustomerOrder | null>(null)
 
-  const qty = Number(quantity)
+  const cc = pkg.customComments
+  // Custom Comments: số lượng = số dòng không trống (server tính lại, đây chỉ để hiển thị).
+  const lines = comments.split(/\r?\n|\r/).map((l) => l.trim()).filter((l) => l.length > 0)
+  const qty = cc ? lines.length : Number(quantity)
   const qtyValid = Number.isInteger(qty) && qty >= pkg.minQty && qty <= pkg.maxQty
   const debouncedQty = useDebounced(qty, 300)
+  const debouncedComments = useDebounced(cc ? lines.join('\n') : '', 300)
   const quote = useQuery({
-    queryKey: ['shop', 'quote', pkg.id, debouncedQty],
-    queryFn: () => shopApi.quote(pkg.id, debouncedQty),
+    queryKey: ['shop', 'quote', pkg.id, debouncedQty, debouncedComments],
+    queryFn: () => shopApi.quote(pkg.id, cc ? null : debouncedQty, cc ? debouncedComments : null),
     enabled: Number.isInteger(debouncedQty) && debouncedQty >= pkg.minQty && debouncedQty <= pkg.maxQty,
   })
 
   const place = useMutation({
-    mutationFn: () => shopApi.place(pkg.id, link.trim(), qty, note.trim()),
+    mutationFn: () => shopApi.place(pkg.id, link.trim(), cc ? null : qty, note.trim(), cc ? comments : null),
     onSuccess: (o) => {
       setDone(o)
       qc.invalidateQueries({ queryKey: ['me'] })
@@ -165,7 +170,7 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
   }
 
   const err = place.error
-  const hasField = ['link', 'quantity', 'note', 'packageId'].some((f) => fieldError(err, f))
+  const hasField = ['link', 'quantity', 'note', 'packageId', 'comments'].some((f) => fieldError(err, f))
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <div className="text-sm">
@@ -175,23 +180,32 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
         </p>
       </div>
       <Field label="Link" placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} error={fieldError(err, 'link')} required />
-      <Field
-        label="Số lượng"
-        type="number"
-        inputMode="numeric"
-        min={pkg.minQty}
-        max={pkg.maxQty}
-        value={quantity}
-        onChange={(e) => setQuantity(e.target.value)}
-        hint={`Từ ${pkg.minQty.toLocaleString('vi-VN')} đến ${pkg.maxQty.toLocaleString('vi-VN')}`}
-        error={fieldError(err, 'quantity') ?? (quantity && !qtyValid ? 'Số lượng ngoài giới hạn' : undefined)}
-        required
-      />
+      {cc ? (
+        <>
+          <TextArea label="Bình luận (mỗi dòng 1 bình luận)" value={comments} onChange={setComments} error={fieldError(err, 'comments')} />
+          <p className={`-mt-1 text-sm tabular-nums ${comments && !qtyValid ? 'text-red-700' : 'text-stone-500'}`} data-testid="comment-count">
+            {lines.length} bình luận · cần từ {pkg.minQty.toLocaleString('vi-VN')} đến {pkg.maxQty.toLocaleString('vi-VN')}
+          </p>
+        </>
+      ) : (
+        <Field
+          label="Số lượng"
+          type="number"
+          inputMode="numeric"
+          min={pkg.minQty}
+          max={pkg.maxQty}
+          value={quantity}
+          onChange={(e) => setQuantity(e.target.value)}
+          hint={`Từ ${pkg.minQty.toLocaleString('vi-VN')} đến ${pkg.maxQty.toLocaleString('vi-VN')}`}
+          error={fieldError(err, 'quantity') ?? (quantity && !qtyValid ? 'Số lượng ngoài giới hạn' : undefined)}
+          required
+        />
+      )}
       <Field label="Ghi chú (chỉ bạn thấy)" value={note} onChange={(e) => setNote(e.target.value)} error={fieldError(err, 'note')} />
       <div className="flex items-center justify-between rounded-md bg-stone-100 px-3 py-2 text-sm">
         <span>Tạm tính</span>
         <span className="font-semibold tabular-nums" data-testid="quote-total">
-          {qtyValid && quote.data && quote.data.quantity === qty ? formatVnd(quote.data.total) : '—'}
+          {qtyValid && quote.data && quote.data.quantity === qty && (!cc || debouncedComments === lines.join('\n')) ? formatVnd(quote.data.total) : '—'}
         </span>
       </div>
       {err && !hasField ? <ErrorNote error={err} /> : null}

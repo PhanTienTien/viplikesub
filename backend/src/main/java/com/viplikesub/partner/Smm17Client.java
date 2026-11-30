@@ -109,10 +109,21 @@ public class Smm17Client {
 	 * đã che key.
 	 */
 	public SubmitResult add(String serviceId, String link, long quantity) {
+		return add(serviceId, link, quantity, null);
+	}
+
+	/**
+	 * Gửi đơn; {@code comments} chỉ dành cho dịch vụ Custom Comments (mỗi phần tử 1 bình luận, nối bằng xuống dòng).
+	 * null → không gửi tham số comments.
+	 */
+	public SubmitResult add(String serviceId, String link, long quantity, List<String> comments) {
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("service", serviceId);
 		params.put("link", link);
 		params.put("quantity", String.valueOf(quantity));
+		if (comments != null) {
+			params.put("comments", String.join("\n", comments));
+		}
 		JsonNode root;
 		try {
 			root = call("add", params);
@@ -168,6 +179,58 @@ public class Smm17Client {
 						: new StatusOk(st, LenientJson.decimal(n, "charge"), LenientJson.whole(n, "start_count"),
 								LenientJson.whole(n, "remains")));
 			}
+		}
+		return out;
+	}
+
+	/** Kết quả gửi bảo hành. Bảo hành không đụng tiền nên lỗi nào cũng chỉ là "thất bại, thử lại sau". */
+	public sealed interface RefillResult permits RefillSubmitted, RefillRejected, RefillFailed {
+		String message();
+	}
+
+	public record RefillSubmitted(String refillId, String message) implements RefillResult {
+	}
+
+	public record RefillRejected(String message) implements RefillResult {
+	}
+
+	public record RefillFailed(String message) implements RefillResult {
+	}
+
+	public RefillResult refill(String partnerOrderId) {
+		JsonNode root;
+		try {
+			root = call("refill", Map.of("order", partnerOrderId));
+		} catch (PartnerException e) {
+			return e.getKind() == PartnerException.Kind.PARTNER_ERROR ? new RefillRejected(e.getMessage())
+					: new RefillFailed(e.getMessage());
+		}
+		String id = root.isObject() ? LenientJson.text(root, "refill") : null;
+		if (id == null || id.isBlank()) {
+			return new RefillFailed("Phản hồi đối tác không có mã bảo hành");
+		}
+		return new RefillSubmitted(id, "Đối tác nhận bảo hành " + id);
+	}
+
+	/** Trạng thái bảo hành theo lô (`refills=`). Mỗi mã: chuỗi trạng thái, hoặc null nếu đối tác báo lỗi / thiếu. */
+	public Map<String, String> refillStatus(List<String> refillIds) {
+		if (refillIds.isEmpty() || refillIds.size() > MAX_STATUS_BATCH) {
+			throw new IllegalArgumentException("Cần 1–" + MAX_STATUS_BATCH + " mã bảo hành");
+		}
+		JsonNode root = call("refill_status", Map.of("refills", String.join(",", refillIds)));
+		if (!root.isObject() && !root.isArray()) {
+			throw new PartnerException(PartnerException.Kind.BAD_RESPONSE, "Phản hồi trạng thái bảo hành không hợp lệ");
+		}
+		Map<String, String> out = new LinkedHashMap<>();
+		for (String id : refillIds) {
+			JsonNode n = root.isObject() ? root.get(id) : null;
+			String st = null;
+			if (n != null && n.isObject() && !n.has("error")) {
+				st = LenientJson.text(n, "status");
+			} else if (n != null && n.isString()) {
+				st = n.asString().trim();
+			}
+			out.put(id, st == null || st.isBlank() ? null : mask(st.length() > 100 ? st.substring(0, 100) : st));
 		}
 		return out;
 	}

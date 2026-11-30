@@ -50,7 +50,7 @@ class OrderPlacementTest extends OrderIntegrationTest {
 	void placingDebitsWalletAndQueuesSubmissionWithoutNetwork() throws Exception {
 		Ready r = ready("100000");
 		FAKE.reset();
-		Order o = orderService.place(r.customer().id(), r.pkg().getId(), link(), 1000L, "ghi chú riêng");
+		Order o = orderService.place(r.customer().id(), r.pkg().getId(), link(), 1000L, "ghi chú riêng", null);
 		assertThat(o.getStatus()).isEqualTo(OrderStatus.QUEUED);
 		assertThat(o.getTotal()).isEqualByComparingTo("50.00"); // 0,05 × 1000
 		assertThat(o.getNote()).isEqualTo("ghi chú riêng");
@@ -67,7 +67,7 @@ class OrderPlacementTest extends OrderIntegrationTest {
 				d("0.0525"), 100, 100000, 0, Map.of(Tier.AGENT, d("0.04"))));
 		assertThat(OrderService.total(d("0.0525"), 333)).isEqualByComparingTo("17.49"); // 17,4825 → 17,49
 		assertThat(OrderService.total(d("0.05"), 333)).isEqualByComparingTo("16.65");
-		assertThat(orderService.quote(r.customer().id(), r.pkg().getId(), 333L).total()).isEqualByComparingTo("17.49");
+		assertThat(orderService.quote(r.customer().id(), r.pkg().getId(), 333L, null).total()).isEqualByComparingTo("17.49");
 
 		User u = users.findById(r.customer().id()).orElseThrow();
 		u.setTier(Tier.AGENT);
@@ -92,22 +92,22 @@ class OrderPlacementTest extends OrderIntegrationTest {
 		Ready r = ready("100000");
 		Long id = r.customer().id();
 		Long pkg = r.pkg().getId();
-		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), 99L, null), HttpStatus.BAD_REQUEST, "quantity");
-		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), 100001L, null), HttpStatus.BAD_REQUEST, "quantity");
-		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), null, null), HttpStatus.BAD_REQUEST, "quantity");
+		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), 99L, null, null), HttpStatus.BAD_REQUEST, "quantity");
+		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), 100001L, null, null), HttpStatus.BAD_REQUEST, "quantity");
+		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), null, null, null), HttpStatus.BAD_REQUEST, "quantity");
 		for (String bad : new String[] { "", "facebook.com/x", "ftp://a.b/c", "https://a b.com", "javascript:alert(1)",
 				"https:///nohost", "https://x.com/" + "a".repeat(500) }) {
-			assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, bad, 1000L, null), HttpStatus.BAD_REQUEST, "link");
+			assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, bad, 1000L, null, null), HttpStatus.BAD_REQUEST, "link");
 		}
-		assertRejectedWithoutCharge(r, () -> orderService.place(id, 999_999L, link(), 1000L, null), HttpStatus.BAD_REQUEST, "packageId");
-		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), 1000L, "x".repeat(501)), HttpStatus.BAD_REQUEST, "note");
+		assertRejectedWithoutCharge(r, () -> orderService.place(id, 999_999L, link(), 1000L, null, null), HttpStatus.BAD_REQUEST, "packageId");
+		assertRejectedWithoutCharge(r, () -> orderService.place(id, pkg, link(), 1000L, "x".repeat(501), null), HttpStatus.BAD_REQUEST, "note");
 		// Biên hợp lệ.
-		assertThat(orderService.place(id, pkg, "HTTPS://m.facebook.com/a?b=c", 100L, null).getQuantity()).isEqualTo(100);
-		assertThat(orderService.place(id, pkg, "http://fb.com/x", 100000L, null).getQuantity()).isEqualTo(100000);
+		assertThat(orderService.place(id, pkg, "HTTPS://m.facebook.com/a?b=c", 100L, null, null).getQuantity()).isEqualTo(100);
+		assertThat(orderService.place(id, pkg, "http://fb.com/x", 100000L, null, null).getQuantity()).isEqualTo(100000);
 	}
 
 	@Test
-	void hiddenStoppedOrCustomCommentsPackagesCannotBeOrdered() throws Exception {
+	void hiddenPackageOrCustomCommentsWithoutCommentsCannotBeOrdered() throws Exception {
 		Ready r = ready("100000");
 		packageAdmin.hide(adminId(), r.pkg().getId());
 		assertRejectedWithoutCharge(r, () -> place(r, link(), 1000), HttpStatus.BAD_REQUEST, "packageId");
@@ -117,8 +117,9 @@ class OrderPlacementTest extends OrderIntegrationTest {
 		var cc = importOne(b + 1, "30");
 		packageAdmin.activate(adminId(), cc.getId());
 		partnerStatus.check();
-		assertRejectedWithoutCharge(r, () -> orderService.place(r.customer().id(), cc.getId(), link(), 10L, null),
-				HttpStatus.BAD_REQUEST, "packageId");
+		// Custom Comments mở từ CP4: thiếu danh sách bình luận → 400, không trừ tiền.
+		assertRejectedWithoutCharge(r, () -> orderService.place(r.customer().id(), cc.getId(), link(), 10L, null, null),
+				HttpStatus.BAD_REQUEST, "comments");
 	}
 
 	@Test
