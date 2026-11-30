@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminApi, type AdminUser } from '../../api/endpoints'
-import { Button, Card, ConfirmDialog, Empty, ErrorNote, Field, PageTitle, Pagination, Status } from '../../components/ui'
+import { adminApi, type AdminUser, type Tier } from '../../api/endpoints'
+import { Button, Card, ConfirmDialog, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
 import { td, tdNum, th } from '../../components/table'
 import { formatDate, formatVnd, parseVndAmount } from '../../lib/format'
-import { tierLabel } from '../../lib/labels'
+import { TIERS, tierLabel } from '../../lib/labels'
 
 type Action =
   | { kind: 'lock'; user: AdminUser }
   | { kind: 'unlock'; user: AdminUser }
   | { kind: 'adjust'; user: AdminUser; direction: 'CREDIT' | 'DEBIT' }
+  | { kind: 'tier'; user: AdminUser }
 
 export function UsersPage() {
   const qc = useQueryClient()
@@ -20,6 +21,7 @@ export function UsersPage() {
   const [action, setAction] = useState<Action | null>(null)
   const [amount, setAmount] = useState('')
   const [amountError, setAmountError] = useState<string>()
+  const [tier, setTier] = useState<Tier>('REGULAR')
 
   const filter = { q, locked: locked === '' ? undefined : locked === 'true', page }
   const list = useQuery({ queryKey: ['admin', 'users', filter], queryFn: () => adminApi.users(filter) })
@@ -28,6 +30,7 @@ export function UsersPage() {
     mutationFn: async ({ a, reason }: { a: Action; reason: string }) => {
       if (a.kind === 'lock') return adminApi.lock(a.user.id, reason)
       if (a.kind === 'unlock') return adminApi.unlock(a.user.id, reason)
+      if (a.kind === 'tier') return adminApi.setTier(a.user.id, tier, reason)
       const value = parseVndAmount(amount)
       if (!value) throw new Error('amount')
       return adminApi.adjust(a.user.id, a.direction, value, reason)
@@ -42,6 +45,7 @@ export function UsersPage() {
     run.reset()
     setAmount('')
     setAmountError(undefined)
+    setTier(a.user.tier)
     setAction(a)
   }
 
@@ -125,6 +129,11 @@ export function UsersPage() {
                       <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>{formatDate(u.createdAt)}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>
                         <div className="flex justify-end gap-1">
+                          {u.role !== 'ADMIN' ? (
+                            <Button size="sm" variant="ghost" onClick={() => open({ kind: 'tier', user: u })}>
+                              Cấp
+                            </Button>
+                          ) : null}
                           <Button size="sm" variant="ghost" onClick={() => open({ kind: 'adjust', user: u, direction: 'CREDIT' })}>
                             Cộng
                           </Button>
@@ -169,6 +178,15 @@ export function UsersPage() {
         {action?.kind === 'adjust' ? (
           <Field label="Số tiền (đ)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={amountError} autoFocus />
         ) : null}
+        {action?.kind === 'tier' ? (
+          <Select label="Cấp khách" value={tier} onChange={(v) => setTier(v as Tier)}>
+            {TIERS.map((t) => (
+              <option key={t} value={t}>
+                {tierLabel[t]}
+              </option>
+            ))}
+          </Select>
+        ) : null}
       </ConfirmDialog>
     </>
   )
@@ -178,11 +196,13 @@ function dialogTitle(a: Action | null) {
   if (!a) return ''
   if (a.kind === 'lock') return `Khoá tài khoản ${a.user.username}`
   if (a.kind === 'unlock') return `Mở khoá tài khoản ${a.user.username}`
+  if (a.kind === 'tier') return `Đổi cấp khách ${a.user.username}`
   return `${a.direction === 'CREDIT' ? 'Cộng tiền cho' : 'Trừ tiền của'} ${a.user.username}`
 }
 
 function dialogDescription(a: Action) {
   if (a.kind === 'lock') return 'Người dùng bị đăng xuất ngay và không đăng nhập được cho tới khi mở khoá.'
   if (a.kind === 'unlock') return 'Người dùng sẽ đăng nhập lại được.'
+  if (a.kind === 'tier') return `Cấp hiện tại: ${tierLabel[a.user.tier]}. Giá theo cấp áp dụng cho đơn đặt sau khi đổi.`
   return `Số dư hiện tại: ${formatVnd(a.user.balance)}. Thao tác được ghi vào lịch sử.`
 }
