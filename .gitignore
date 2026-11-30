@@ -2,7 +2,9 @@
 
 # Bí mật / cấu hình máy
 .env
-deploy/.env
+*.env
+!deploy/.env.example
+deploy/backups/
 
 # E2E
 e2e/.venv/

@@ -1,0 +1,18 @@
+# Production: không có giá trị mặc định cho DB / JWT / admin — thiếu biến môi trường là app không khởi động.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+
+server:
+  # Chạy sau Caddy: nhận đúng https / IP thật từ X-Forwarded-*.
+  forward-headers-strategy: framework
+
+app:
+  scheduling:
+    enabled: true
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
