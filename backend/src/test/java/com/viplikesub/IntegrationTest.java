@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -37,9 +39,18 @@ public abstract class IntegrationTest {
 
 	protected MockMvc mvc;
 
+	/** Server smm17 giả loopback dùng chung cho mọi test tích hợp. Không test nào gọi đối tác thật. */
+	protected static final FakeSmm17 FAKE = FakeSmm17.get();
+
+	@DynamicPropertySource
+	static void partnerProperties(DynamicPropertyRegistry registry) {
+		registry.add("partner.smm17.base-url", FAKE::url);
+	}
+
 	@BeforeEach
 	void setUpMvc() {
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+		FAKE.reset();
 	}
 
 	protected record Account(Long id, String username, String email, String password, String token) {

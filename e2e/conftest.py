@@ -3,7 +3,7 @@ Dựng môi trường SẠCH cho mỗi lần chạy E2E:
   - MySQL 8.4 tạm thời trong Docker (xoá khi xong),
   - backend jar build mới, admin đầu tiên tạo từ biến môi trường,
   - frontend build mới, phục vụ bằng `vite preview` có proxy /api sang backend.
-Không có lời gọi nào ra ngoài máy (smm17 chưa dùng ở CP1).
+smm17 là server GIẢ trong máy (fake_smm17/server.py, chỉ loopback). Không có lời gọi nào ra ngoài máy.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import socket
 import subprocess
 import sys
 import time
+import json
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -29,6 +30,8 @@ IS_WIN = sys.platform.startswith("win")
 
 ADMIN_USERNAME = "e2eadmin"
 ADMIN_PASSWORD = "e2e-admin-password"
+PARTNER_KEY = "e2e-partner-key"
+FAKE_SERVER = Path(__file__).resolve().parent / "fake_smm17" / "server.py"
 
 
 def free_port() -> int:
@@ -68,12 +71,20 @@ class Stack:
     base_url: str
     admin_username: str
     admin_password: str
+    fake_url: str
+
+    def control(self, **data) -> None:
+        """Lập trình server smm17 giả: services=[...], services_status=500, balance="...", reset=True."""
+        req = urllib.request.Request(f"{self.fake_url}/__control", data=json.dumps(data).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        urllib.request.urlopen(req, timeout=5).read()
 
 
 @pytest.fixture(scope="session")
 def stack():
     LOGS.mkdir(exist_ok=True)
-    db_port, api_port, web_port = free_port(), free_port(), free_port()
+    db_port, api_port, web_port, fake_port = free_port(), free_port(), free_port(), free_port()
+    fake_url = f"http://127.0.0.1:{fake_port}"
     container = f"vls-e2e-{secrets.token_hex(4)}"
     procs: list[subprocess.Popen] = []
 
@@ -102,7 +113,13 @@ def stack():
             "MySQL",
         )
 
-        # 3. Backend.
+        # 3. smm17 giả (loopback).
+        fake_log = open(LOGS / "fake_smm17.log", "w", encoding="utf-8")
+        procs.append(subprocess.Popen([sys.executable, "-I", str(FAKE_SERVER), str(fake_port), PARTNER_KEY],
+                                      stdout=fake_log, stderr=subprocess.STDOUT))
+        wait_for(lambda: http_up(f"{fake_url}/__requests"), "smm17 giả")
+
+        # 4. Backend: profile e2e cho phép trỏ base-url sang server giả loopback.
         env = {
             **os.environ,
             "SERVER_PORT": str(api_port),
@@ -113,13 +130,16 @@ def stack():
             "ADMIN_BOOTSTRAP_USERNAME": ADMIN_USERNAME,
             "ADMIN_BOOTSTRAP_EMAIL": "e2eadmin@e2e.local",
             "ADMIN_BOOTSTRAP_PASSWORD": ADMIN_PASSWORD,
+            "SMM17_ENABLED": "true",
+            "SMM17_API_KEY": PARTNER_KEY,
         }
         backend_log = open(LOGS / "backend.log", "w", encoding="utf-8")
-        procs.append(subprocess.Popen(["java", "-jar", str(jar)], cwd=BACKEND, env=env,
+        procs.append(subprocess.Popen(["java", "-jar", str(jar), "--spring.profiles.active=e2e",
+                                       f"--partner.smm17.base-url={fake_url}/api/v2"], cwd=BACKEND, env=env,
                                       stdout=backend_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"http://127.0.0.1:{api_port}/api/me"), "backend")
 
-        # 4. Frontend (vite preview + proxy /api).
+        # 5. Frontend (vite preview + proxy /api).
         web_env = {**os.environ, "VITE_API_TARGET": f"http://127.0.0.1:{api_port}"}
         web_log = open(LOGS / "frontend.log", "w", encoding="utf-8")
         vite = str(FRONTEND / "node_modules" / "vite" / "bin" / "vite.js")
@@ -128,7 +148,7 @@ def stack():
             cwd=FRONTEND, env=web_env, stdout=web_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"http://127.0.0.1:{web_port}/"), "frontend")
 
-        yield Stack(f"http://127.0.0.1:{web_port}", ADMIN_USERNAME, ADMIN_PASSWORD)
+        yield Stack(f"http://127.0.0.1:{web_port}", ADMIN_USERNAME, ADMIN_PASSWORD, fake_url)
     finally:
         for p in procs:
             p.terminate()

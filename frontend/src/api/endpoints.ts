@@ -125,4 +125,156 @@ export const adminApi = {
   rejectTopup: (id: number, reason: string) => api<Topup>('POST', `/api/admin/topups/${id}/reject`, { body: { reason } }),
   bank: () => api<BankInfo>('GET', '/api/admin/settings/bank'),
   updateBank: (b: BankInfo) => api<BankInfo>('PUT', '/api/admin/settings/bank', { body: b }),
+  setTier: (id: number, tier: Tier, reason: string) => api<void>('PUT', `/api/admin/users/${id}/tier`, { body: { tier, reason } }),
+}
+
+// ---- Đối tác + danh mục (CP2) ----
+
+export type RunOutcome = 'OK' | 'FAILED' | 'EMPTY'
+
+export interface CatalogRunInfo {
+  id: number
+  trigger: 'SCHEDULED' | 'MANUAL'
+  outcome: RunOutcome
+  startedAt: string | null
+  finishedAt: string | null
+  serviceCount: number
+  removedCount: number
+  stoppedCount: number
+  error: string | null
+}
+
+export interface PartnerStatus {
+  enabled: boolean
+  keyConfigured: boolean
+  balance: string | null
+  currency: string | null
+  balanceAt: string | null
+  lastError: string | null
+  lastErrorAt: string | null
+  lastRun: CatalogRunInfo | null
+  lastOkRun: CatalogRunInfo | null
+  servicesPresent: number
+  ratePer: number
+}
+
+export interface PartnerServiceRow {
+  serviceId: string
+  name: string
+  type: string
+  category: string
+  rate: string
+  costPerUnit: string
+  estimatedPrice: string
+  min: number
+  max: number
+  refill: boolean
+  present: boolean
+  sellable: boolean
+  importedCount: number
+  lastSeenAt: string
+}
+
+export interface ServiceFilter {
+  q?: string
+  category?: string
+  type?: string
+  refill?: boolean
+  present?: boolean
+  margin?: string
+  page: number
+}
+
+export interface ImportResult {
+  imported: { serviceId: string; productId: number; packageId: number; unitPrice: string }[]
+  skipped: { serviceId: string; reason: string }[]
+}
+
+export interface Category {
+  id: number
+  platform: string
+  name: string
+  sortOrder: number
+  visible: boolean
+}
+
+export type PackageStatus = 'HIDDEN' | 'ACTIVE' | 'STOPPED'
+
+export interface AdminPackage {
+  id: number
+  name: string
+  status: PackageStatus
+  stopReason: string | null
+  unitPrice: string
+  tierPrices: Partial<Record<Tier, string>>
+  lowestPrice: string
+  costPerUnit: string | null
+  marginPercent: string | null
+  minQty: number
+  maxQty: number
+  refillEnabled: boolean
+  sortOrder: number
+  partnerServiceId: string
+  partnerType: string
+  partnerName: string | null
+  partnerRate: string | null
+  partnerPresent: boolean | null
+  partnerMin: number | null
+  partnerMax: number | null
+  productId: number
+  productName: string
+  productDescription: string | null
+  productVisible: boolean
+  categoryId: number
+  categoryName: string
+  platform: string
+}
+
+export interface PackageFilter {
+  status?: PackageStatus
+  categoryId?: number
+  q?: string
+  page: number
+}
+
+export interface PackageInput {
+  name: string
+  unitPrice: string
+  minQty: number
+  maxQty: number
+  sortOrder: number
+  tierPrices: Partial<Record<Tier, string>>
+}
+
+export interface AlertItem {
+  id: number
+  level: 'INFO' | 'WARN' | 'CRITICAL'
+  code: string
+  message: string
+  createdAt: string
+  sent: boolean
+}
+
+export const partnerApi = {
+  status: () => api<PartnerStatus>('GET', '/api/admin/partner'),
+  check: () => api<PartnerStatus>('POST', '/api/admin/partner/check'),
+  refresh: () => api<CatalogRunInfo>('POST', '/api/admin/partner/catalog/refresh'),
+  services: (f: ServiceFilter) => api<Page<PartnerServiceRow>>('GET', '/api/admin/partner/services', { query: { ...f, size: 50 } }),
+  categories: () => api<string[]>('GET', '/api/admin/partner/services/categories'),
+  importServices: (serviceIds: string[], categoryId: number, marginPercent: string, allowDuplicate: boolean) =>
+    api<ImportResult>('POST', '/api/admin/partner/services/import', { body: { serviceIds, categoryId, marginPercent, allowDuplicate } }),
+  alerts: (page: number) => api<Page<AlertItem>>('GET', '/api/admin/alerts', { query: { page, size: 30 } }),
+}
+
+export const catalogApi = {
+  categories: () => api<Category[]>('GET', '/api/admin/catalog/categories'),
+  createCategory: (c: Omit<Category, 'id'>) => api<Category>('POST', '/api/admin/catalog/categories', { body: c }),
+  updateCategory: (id: number, c: Omit<Category, 'id'>) => api<Category>('PUT', `/api/admin/catalog/categories/${id}`, { body: c }),
+  deleteCategory: (id: number) => api<void>('DELETE', `/api/admin/catalog/categories/${id}`),
+  packages: (f: PackageFilter) => api<Page<AdminPackage>>('GET', '/api/admin/catalog/packages', { query: { ...f, size: 20 } }),
+  updatePackage: (id: number, p: PackageInput) => api<AdminPackage>('PUT', `/api/admin/catalog/packages/${id}`, { body: p }),
+  activate: (id: number) => api<AdminPackage>('POST', `/api/admin/catalog/packages/${id}/activate`),
+  hide: (id: number) => api<AdminPackage>('POST', `/api/admin/catalog/packages/${id}/hide`),
+  updateProduct: (id: number, p: { categoryId: number; name: string; description: string; visible: boolean }) =>
+    api<void>('PUT', `/api/admin/catalog/products/${id}`, { body: p }),
 }

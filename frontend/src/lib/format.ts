@@ -33,6 +33,43 @@ export function parseVndAmount(input: string): string | null {
   return s.replace(/\./g, '').replace(',', '.')
 }
 
+function splitDecimal(value: string): { neg: boolean; int: string; frac: string } {
+  let s = value.trim()
+  const neg = s.startsWith('-')
+  if (neg || s.startsWith('+')) s = s.slice(1)
+  const [int = '0', frac = ''] = s.split('.')
+  return { neg, int: int.replace(/^0+(?=\d)/, '') || '0', frac }
+}
+
+/**
+ * Giá THEO ĐƠN VỊ: tối thiểu 2, tối đa 4 số lẻ, dấu phẩy thập phân. "0.05" -> "0,05đ", "0.0525" -> "0,0525đ".
+ * Nhiều dịch vụ có giá < 1đ / lượt nên không bao giờ làm tròn về số nguyên.
+ */
+export function formatUnitPrice(value: string | null | undefined): string {
+  if (!value || !/^[-+]?\d+(\.\d+)?$/.test(value.trim())) return '—'
+  const { neg, int, frac } = splitDecimal(value)
+  const trimmed = frac.replace(/0+$/, '')
+  const shown = trimmed.length < 2 ? trimmed.padEnd(2, '0') : trimmed.slice(0, 4)
+  const intPart = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${neg ? '−' : ''}${intPart},${shown}đ`
+}
+
+/** Giá cho 1000 đơn vị, tính bằng dịch dấu thập phân (không dùng số thực): "0.05" -> "50". */
+export function per1000(value: string | null | undefined): string | null {
+  if (!value || !/^[-+]?\d+(\.\d+)?$/.test(value.trim())) return null
+  const { neg, int, frac } = splitDecimal(value)
+  const padded = frac.padEnd(3, '0')
+  const newInt = (int + padded.slice(0, 3)).replace(/^0+(?=\d)/, '') || '0'
+  const rest = padded.slice(3)
+  return `${neg ? '-' : ''}${newInt}${rest ? `.${rest}` : ''}`
+}
+
+/** "0,05đ · ≈ 50đ / 1000" */
+export function formatUnitWithThousand(value: string | null | undefined): string {
+  const k = per1000(value)
+  return k === null ? '—' : `${formatUnitPrice(value)} · ≈ ${formatVnd(k)} / 1000`
+}
+
 const dateFmt = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
   month: '2-digit',

@@ -21,7 +21,22 @@ server:
     include-stacktrace: never
     include-message: never
 
+partner:
+  smm17:
+    # Cố định. Không đọc từ biến môi trường. Chỉ profile test/e2e được trỏ sang server giả loopback.
+    base-url: https://smm17.net/api/v2
+    enabled: ${SMM17_ENABLED:false}
+    api-key: ${SMM17_API_KEY:}
+    connect-timeout: 5s
+    read-timeout: 30s
+  catalog:
+    refresh-interval: PT24H
+  balance:
+    check-interval: PT10M
+
 app:
+  scheduling:
+    enabled: true
   jwt:
     # Bắt buộc >= 32 byte. Không có giá trị mặc định ở production.
     secret: ${JWT_SECRET:}

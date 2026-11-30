@@ -76,7 +76,7 @@ export function AdminLayout() {
         </div>
       </header>
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:flex-row">
-        <nav className="flex shrink-0 gap-1 md:w-48 md:flex-col" aria-label="Quản trị">
+        <nav className="flex shrink-0 flex-wrap gap-1 md:w-48 md:flex-col md:flex-nowrap" aria-label="Quản trị">
           <NavLink to="/admin/nguoi-dung" className={navClass}>
             Người dùng
           </NavLink>
@@ -85,6 +85,22 @@ export function AdminLayout() {
           </NavLink>
           <NavLink to="/admin/ngan-hang" className={navClass}>
             Ngân hàng
+          </NavLink>
+          <span className="mt-3 hidden px-3 text-xs font-medium text-stone-400 md:block">Danh mục bán</span>
+          <NavLink to="/admin/san-pham" className={navClass}>
+            Sản phẩm &amp; gói
+          </NavLink>
+          <NavLink to="/admin/danh-muc" className={navClass}>
+            Danh mục
+          </NavLink>
+          <NavLink to="/admin/dich-vu-doi-tac" className={navClass}>
+            Dịch vụ smm17
+          </NavLink>
+          <NavLink to="/admin/doi-tac" className={navClass}>
+            Đối tác
+          </NavLink>
+          <NavLink to="/admin/canh-bao" className={navClass}>
+            Cảnh báo
           </NavLink>
         </nav>
         <main className="min-w-0 flex-1">
