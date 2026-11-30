@@ -83,6 +83,95 @@ public class Smm17Client {
 		return new Balance(value, currency == null ? "" : currency);
 	}
 
+	/** Kết quả gửi đơn, đã phân loại theo quy tắc chống tạo đơn trùng. */
+	public sealed interface SubmitResult permits Sent, Rejected, Retryable, Unknown {
+		String message();
+	}
+
+	/** Đối tác đã nhận đơn và trả mã. */
+	public record Sent(String partnerOrderId, String message) implements SubmitResult {
+	}
+
+	/** Đối tác từ chối rõ ràng ({"error"}): chắc chắn không có đơn. */
+	public record Rejected(String message) implements SubmitResult {
+	}
+
+	/** Chắc chắn request chưa tới đối tác (không kết nối được, 429, đang tắt): gửi lại được. */
+	public record Retryable(String message) implements SubmitResult {
+	}
+
+	/** Không biết đối tác đã tạo đơn hay chưa: KHÔNG BAO GIỜ tự gửi lại. */
+	public record Unknown(String message) implements SubmitResult {
+	}
+
+	/**
+	 * Gửi đơn. Chỉ gửi đúng key, action, service, link, quantity. Không ném lỗi cho kết quả dự kiến được; mọi thông điệp
+	 * đã che key.
+	 */
+	public SubmitResult add(String serviceId, String link, long quantity) {
+		Map<String, String> params = new LinkedHashMap<>();
+		params.put("service", serviceId);
+		params.put("link", link);
+		params.put("quantity", String.valueOf(quantity));
+		JsonNode root;
+		try {
+			root = call("add", params);
+		} catch (PartnerException e) {
+			return switch (e.getKind()) {
+				case PARTNER_ERROR -> new Rejected(e.getMessage());
+				case DISABLED, CONNECT -> new Retryable(e.getMessage());
+				case HTTP_STATUS -> e.getHttpStatus() == 429 ? new Retryable(e.getMessage()) : new Unknown(e.getMessage());
+				case READ_TIMEOUT, IO_UNCERTAIN, BAD_RESPONSE, EMPTY -> new Unknown(e.getMessage());
+			};
+		}
+		String id = root.isObject() ? LenientJson.text(root, "order") : null;
+		if (id == null || id.isBlank()) {
+			return new Unknown("Phản hồi đối tác không có mã đơn");
+		}
+		return new Sent(id, "Đối tác nhận đơn " + id);
+	}
+
+	/** Trạng thái một đơn đối tác. */
+	public sealed interface StatusResult permits StatusOk, StatusError {
+	}
+
+	public record StatusOk(String status, BigDecimal charge, Long startCount, Long remains) implements StatusResult {
+	}
+
+	public record StatusError(String message) implements StatusResult {
+	}
+
+	public static final int MAX_STATUS_BATCH = 100;
+
+	/**
+	 * Hỏi trạng thái tối đa 100 mã bằng `orders=`. Cả lô lỗi → ném {@link PartnerException}; từng mã lỗi / thiếu →
+	 * {@link StatusError}.
+	 */
+	public Map<String, StatusResult> status(List<String> partnerOrderIds) {
+		if (partnerOrderIds.isEmpty() || partnerOrderIds.size() > MAX_STATUS_BATCH) {
+			throw new IllegalArgumentException("Cần 1–" + MAX_STATUS_BATCH + " mã đơn");
+		}
+		JsonNode root = call("status", Map.of("orders", String.join(",", partnerOrderIds)));
+		if (!root.isObject()) {
+			throw new PartnerException(PartnerException.Kind.BAD_RESPONSE, "Phản hồi trạng thái không phải object");
+		}
+		Map<String, StatusResult> out = new LinkedHashMap<>();
+		for (String id : partnerOrderIds) {
+			JsonNode n = root.get(id);
+			if (n == null || !n.isObject()) {
+				out.put(id, new StatusError("Đối tác không trả trạng thái cho mã này"));
+			} else if (n.has("error")) {
+				out.put(id, new StatusError(mask(LenientJson.text(n, "error"))));
+			} else {
+				String st = LenientJson.text(n, "status");
+				out.put(id, st == null ? new StatusError("Thiếu trạng thái")
+						: new StatusOk(st, LenientJson.decimal(n, "charge"), LenientJson.whole(n, "start_count"),
+								LenientJson.whole(n, "remains")));
+			}
+		}
+		return out;
+	}
+
 	/** Bỏ qua dòng thiếu trường bắt buộc thay vì làm hỏng cả danh mục. */
 	static ServiceItem parseService(JsonNode n) {
 		if (!n.isObject()) {
@@ -133,7 +222,7 @@ public class Smm17Client {
 		} catch (HttpTimeoutException e) {
 			throw new PartnerException(PartnerException.Kind.READ_TIMEOUT, "Hết thời gian chờ phản hồi đối tác");
 		} catch (IOException e) {
-			throw new PartnerException(PartnerException.Kind.CONNECT, "Lỗi kết nối đối tác: " + mask(e));
+			throw new PartnerException(PartnerException.Kind.IO_UNCERTAIN, "Lỗi kết nối đối tác: " + mask(e));
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			throw new PartnerException(PartnerException.Kind.CONNECT, "Bị ngắt khi gọi đối tác");

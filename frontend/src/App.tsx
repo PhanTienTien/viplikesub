@@ -2,6 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AdminLayout, AuthLayout, CustomerLayout, RequireAuth } from './layouts/Layouts'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { WalletPage } from './pages/WalletPage'
+import { ServicesPage } from './pages/ServicesPage'
+import { OrdersPage } from './pages/OrdersPage'
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
 import { AccountPage } from './pages/AccountPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { TopupsPage } from './pages/admin/TopupsPage'
@@ -23,6 +26,8 @@ export default function App() {
 
         <Route element={<RequireAuth />}>
           <Route element={<CustomerLayout />}>
+            <Route path="/dich-vu" element={<ServicesPage />} />
+            <Route path="/don-hang" element={<OrdersPage />} />
             <Route path="/vi" element={<WalletPage />} />
             <Route path="/tai-khoan" element={<AccountPage />} />
           </Route>
@@ -34,6 +39,7 @@ export default function App() {
             <Route path="nguoi-dung" element={<UsersPage />} />
             <Route path="nap-tien" element={<TopupsPage />} />
             <Route path="ngan-hang" element={<BankPage />} />
+            <Route path="don-hang" element={<AdminOrdersPage />} />
             <Route path="san-pham" element={<PackagesPage />} />
             <Route path="danh-muc" element={<CategoriesPage />} />
             <Route path="dich-vu-doi-tac" element={<PartnerServicesPage />} />
@@ -42,7 +48,7 @@ export default function App() {
           </Route>
         </Route>
 
-        <Route path="*" element={<Navigate to="/vi" replace />} />
+        <Route path="*" element={<Navigate to="/dich-vu" replace />} />
       </Routes>
     </BrowserRouter>
   )

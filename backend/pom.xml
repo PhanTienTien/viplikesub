@@ -165,6 +165,13 @@
 								<param>com.viplikesub.partner.Smm17Client</param>
 								<param>com.viplikesub.partner.PartnerConfigValidator</param>
 								<param>com.viplikesub.partner.snapshot.CatalogRefreshService</param>
+								<param>com.viplikesub.partner.PartnerStatusService</param>
+								<param>com.viplikesub.order.OrderService</param>
+								<param>com.viplikesub.order.SubmitWorker</param>
+								<param>com.viplikesub.order.StatusSyncWorker</param>
+								<param>com.viplikesub.order.RefundService</param>
+								<param>com.viplikesub.order.ReviewService</param>
+								<param>com.viplikesub.order.Submission</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.viplikesub.*</param>

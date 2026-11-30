@@ -20,6 +20,15 @@ public final class Money {
 		return value.stripTrailingZeros().scale() <= scale;
 	}
 
+	/** Giá THEO ĐƠN VỊ dạng chuỗi: tối thiểu 2 số lẻ, bỏ số 0 thừa ("0.0500" → "0.05", "0.0525" → "0.0525"). */
+	public static String unit(BigDecimal value) {
+		if (value == null) {
+			return null;
+		}
+		BigDecimal s = value.stripTrailingZeros();
+		return (s.scale() < AMOUNT_SCALE ? s.setScale(AMOUNT_SCALE) : s).toPlainString();
+	}
+
 	public static String str(BigDecimal value) {
 		return value == null ? null : value.setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY).toPlainString();
 	}

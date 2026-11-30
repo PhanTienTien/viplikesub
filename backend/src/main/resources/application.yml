@@ -34,6 +34,10 @@ partner:
   balance:
     check-interval: PT10M
 
+orders:
+  submit-interval: PT10S
+  sync-interval: PT2M
+
 app:
   scheduling:
     enabled: true
