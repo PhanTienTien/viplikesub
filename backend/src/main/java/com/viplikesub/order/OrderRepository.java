@@ -24,6 +24,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
 	long countByStatus(OrderStatus status);
 
+	/** [createdAt, partnerCharge] của đơn tạo từ mốc UTC {@code from} (cho Tổng quan). */
+	@Query("select o.createdAt, o.partnerCharge from Order o where o.createdAt >= :from")
+	java.util.List<Object[]> createdSince(@Param("from") java.time.LocalDateTime from);
+
 	@Query(value = """
 			select o from Order o, com.viplikesub.user.User u
 			where u.id = o.userId

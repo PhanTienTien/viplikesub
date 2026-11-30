@@ -158,7 +158,24 @@ function Transactions() {
       {q.data && q.data.items.length === 0 ? <Empty>Chưa có biến động nào</Empty> : null}
       {q.data && q.data.items.length > 0 ? (
         <>
-          <div className="-mx-4 overflow-x-auto">
+          {/* Mobile: dạng danh sách để luôn thấy số tiền */}
+          <ul className="-mx-4 divide-y divide-stone-100 sm:hidden">
+            {q.data.items.map((t) => (
+              <li key={t.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm">{t.reason}</p>
+                  <p className="text-xs text-stone-500 tabular-nums">
+                    {txType[t.type]} · {formatDate(t.createdAt)}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right tabular-nums">
+                  <p className={`text-sm font-medium ${t.amount.startsWith('-') ? 'text-red-700' : 'text-emerald-700'}`}>{formatVnd(t.amount, { sign: true })}</p>
+                  <p className="text-xs text-stone-500">còn {formatVnd(t.balanceAfter)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="-mx-4 hidden overflow-x-auto sm:block">
             <table className="w-full">
               <thead className="border-b border-stone-200">
                 <tr>

@@ -9,7 +9,8 @@ cho khách lẻ, tính bằng VNĐ. Nguồn hàng duy nhất là smm17.net qua S
 của khách, gửi đơn sang smm17, theo dõi trạng thái, hoàn tiền đúng và bảo hành (refill). Không có bot, không có đối tác
 khác, không có đối tác giả lập, không có hệ thống tự động hoá nào khác.
 
-Trạng thái: đang làm theo từng checkpoint (xem `.claude/docs/workflow.md`). CP1 (tài khoản, ví, nạp tiền, admin cơ bản) đã có code.
+Trạng thái: đang làm theo từng checkpoint (xem `.claude/docs/workflow.md`). CP1–CP5 đã có code (tài khoản, ví, danh mục,
+đặt đơn, đồng bộ, hoàn tiền, Custom Comments, bảo hành, tổng quan, Telegram, cài đặt). Còn CP6 (deploy) và CP7 (chạy thật).
 
 ## 2. Công nghệ
 

@@ -40,7 +40,44 @@ public class Alert {
 	@Column(name = "sent_at")
 	private LocalDateTime sentAt;
 
+	@Column(name = "send_attempts", nullable = false)
+	private int sendAttempts;
+
+	@Column(name = "send_error", length = 500)
+	private String sendError;
+
+	@Column(nullable = false)
+	private boolean skipped;
+
 	protected Alert() {
+	}
+
+	void markSent(LocalDateTime at) {
+		this.sentAt = at;
+		this.sendError = null;
+	}
+
+	/** @return số lần đã thử gửi. */
+	int markFailed(String error) {
+		this.sendAttempts++;
+		this.sendError = error == null ? null : error.length() > 500 ? error.substring(0, 499) + "…" : error;
+		return sendAttempts;
+	}
+
+	void markSkipped() {
+		this.skipped = true;
+	}
+
+	public int getSendAttempts() {
+		return sendAttempts;
+	}
+
+	public String getSendError() {
+		return sendError;
+	}
+
+	public boolean isSkipped() {
+		return skipped;
 	}
 
 	Alert(Level level, String code, String message, LocalDateTime createdAt) {

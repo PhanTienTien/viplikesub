@@ -112,7 +112,7 @@ public class AdminPartnerController {
 		String like = q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
 		String exact = q == null || q.isBlank() ? null : q.trim();
 		BigDecimal m = margin == null || margin.signum() < 0 || margin.compareTo(Pricing.MAX_MARGIN_PERCENT) > 0
-				? Pricing.DEFAULT_MARGIN_PERCENT : margin;
+				? importer.defaultMargin() : margin;
 		Page<PartnerService> result = services.search(like, exact, blank(category), blank(type), refill, present,
 				PageResponse.request(page, size, Sort.by("category", "serviceId")));
 

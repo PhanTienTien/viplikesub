@@ -47,7 +47,35 @@ export function OrdersPage() {
         {q.data && q.data.items.length === 0 ? <Empty>Chưa có đơn nào</Empty> : null}
         {q.data && q.data.items.length > 0 ? (
           <>
-            <div className="-mx-4 overflow-x-auto">
+            {/* Mobile: dạng thẻ để không mất cột tiền / trạng thái */}
+            <ul className="-mx-4 divide-y divide-stone-100 sm:hidden">
+              {q.data.items.map((o) => (
+                <li key={o.id} className="px-4 py-3" data-testid={`order-card-${o.id}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">
+                        <span className="tabular-nums text-stone-500">#{o.id}</span> {o.productName}
+                      </p>
+                      <p className="truncate text-xs text-stone-500" title={o.link}>
+                        {o.link}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-right text-sm font-medium tabular-nums">{formatVnd(o.total)}</p>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 tabular-nums">
+                    <span>
+                      {o.quantity.toLocaleString('vi-VN')} × {formatUnitPrice(o.unitPrice)} · {formatDate(o.createdAt)}
+                    </span>
+                  </div>
+                  <div className="mt-1">
+                    <Status tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Status>
+                    {o.refunded && o.refunded !== '0.00' ? <span className="ml-2 text-xs text-emerald-700 tabular-nums">Đã hoàn {formatVnd(o.refunded)}</span> : null}
+                    <RefillCell order={o} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="-mx-4 hidden overflow-x-auto sm:block">
               <table className="w-full">
                 <thead className="border-b border-stone-200">
                   <tr>

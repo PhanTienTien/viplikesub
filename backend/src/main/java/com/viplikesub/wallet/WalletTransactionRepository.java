@@ -18,4 +18,12 @@ public interface WalletTransactionRepository extends JpaRepository<WalletTransac
 
 	@Query("select coalesce(sum(t.amount), 0) from WalletTransaction t where t.userId = :userId")
 	BigDecimal sumByUserId(@Param("userId") Long userId);
+
+	/** [type, amount, createdAt] của các dòng trừ đơn / hoàn tiền / nạp từ mốc UTC {@code from} (cho Tổng quan). */
+	@Query("""
+			select t.type, t.amount, t.createdAt from WalletTransaction t
+			where t.createdAt >= :from and t.type in (com.viplikesub.wallet.TxType.ORDER_DEBIT,
+			      com.viplikesub.wallet.TxType.REFUND, com.viplikesub.wallet.TxType.TOPUP)
+			""")
+	java.util.List<Object[]> movementsSince(@Param("from") java.time.LocalDateTime from);
 }

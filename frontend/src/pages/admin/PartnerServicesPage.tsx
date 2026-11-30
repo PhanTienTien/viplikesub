@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { catalogApi, partnerApi, type ImportResult, type ServiceFilter } from '../../api/endpoints'
+import { catalogApi, opsApi, partnerApi, type ImportResult, type ServiceFilter } from '../../api/endpoints'
 import { Button, Card, Checkbox, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
 import { td, tdNum, th } from '../../components/table'
 import { formatUnitPrice, formatUnitWithThousand, formatVnd } from '../../lib/format'
@@ -8,8 +8,9 @@ import { formatUnitPrice, formatUnitWithThousand, formatVnd } from '../../lib/fo
 export function PartnerServicesPage() {
   const qc = useQueryClient()
   const [qInput, setQInput] = useState('')
-  const [marginInput, setMarginInput] = useState('30')
-  const [filter, setFilter] = useState<ServiceFilter>({ present: true, margin: '30', page: 0 })
+  // Để trống = dùng % lãi mặc định trong Cài đặt (server tự áp dụng).
+  const [marginInput, setMarginInput] = useState('')
+  const [filter, setFilter] = useState<ServiceFilter>({ present: true, page: 0 })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [categoryId, setCategoryId] = useState('')
   const [allowDuplicate, setAllowDuplicate] = useState(false)
@@ -18,10 +19,13 @@ export function PartnerServicesPage() {
   const list = useQuery({ queryKey: ['admin', 'partner-services', filter], queryFn: () => partnerApi.services(filter) })
   const partnerCategories = useQuery({ queryKey: ['admin', 'partner-categories'], queryFn: partnerApi.categories })
   const webCategories = useQuery({ queryKey: ['admin', 'categories'], queryFn: catalogApi.categories })
+  const settings = useQuery({ queryKey: ['admin', 'settings'], queryFn: opsApi.settings })
+  const defaultMargin = settings.data?.settings.defaultMarginPercent ?? '30'
+  const margin = filter.margin ?? defaultMargin
 
   const refresh = useMutation({ mutationFn: partnerApi.refresh, onSettled: () => qc.invalidateQueries({ queryKey: ['admin'] }) })
   const doImport = useMutation({
-    mutationFn: () => partnerApi.importServices([...selected], Number(categoryId), filter.margin ?? '30', allowDuplicate),
+    mutationFn: () => partnerApi.importServices([...selected], Number(categoryId), margin, allowDuplicate),
     onSuccess: (r) => {
       setResult(r)
       setSelected(new Set())
@@ -33,7 +37,7 @@ export function PartnerServicesPage() {
   const search = (e: FormEvent) => {
     e.preventDefault()
     const m = marginInput.trim().replace(',', '.')
-    set({ q: qInput.trim() || undefined, margin: /^\d+(\.\d+)?$/.test(m) ? m : '30' })
+    set({ q: qInput.trim() || undefined, margin: /^\d+(\.\d+)?$/.test(m) ? m : undefined })
   }
   const toggle = (id: string, on: boolean) =>
     setSelected((s) => {
@@ -77,7 +81,7 @@ export function PartnerServicesPage() {
             <option value="false">Đã bị gỡ</option>
             <option value="">Tất cả</option>
           </Select>
-          <Field label="Lãi dự kiến (%)" inputMode="decimal" value={marginInput} onChange={(e) => setMarginInput(e.target.value)} className="w-32" />
+          <Field label="Lãi dự kiến (%)" inputMode="decimal" placeholder={`${defaultMargin} (mặc định)`} value={marginInput} onChange={(e) => setMarginInput(e.target.value)} className="w-40" />
           <Button type="submit" variant="secondary">
             Lọc
           </Button>
@@ -103,7 +107,7 @@ export function PartnerServicesPage() {
               </option>
             ))}
           </Select>
-          <p className="pb-2 text-sm text-stone-600">Lãi {filter.margin}% · giá làm tròn lên 0,01đ</p>
+          <p className="pb-2 text-sm text-stone-600">Lãi {margin}% · giá làm tròn lên 0,01đ</p>
           <Checkbox label="Cho nhập lại dịch vụ đã nhập" checked={allowDuplicate} onChange={setAllowDuplicate} />
           <Button disabled={selected.size === 0 || !categoryId || doImport.isPending} onClick={() => doImport.mutate()}>
             {doImport.isPending ? 'Đang nhập…' : 'Nhập thành sản phẩm'}
