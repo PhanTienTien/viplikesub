@@ -6,8 +6,10 @@ public class PartnerException extends RuntimeException {
 	public enum Kind {
 		/** smm17 tắt hoặc thiếu key: không có lời gọi mạng nào. */
 		DISABLED,
-		/** Không kết nối được (từ chối kết nối, DNS, timeout kết nối). */
+		/** Không kết nối được (từ chối kết nối, timeout kết nối): chắc chắn request CHƯA tới đối tác. */
 		CONNECT,
+		/** Lỗi IO khác (ví dụ kết nối bị ngắt giữa chừng): KHÔNG biết request đã tới đối tác hay chưa. */
+		IO_UNCERTAIN,
 		/** Đã gửi nhưng hết thời gian chờ đọc phản hồi. */
 		READ_TIMEOUT,
 		/** HTTP khác 200. */

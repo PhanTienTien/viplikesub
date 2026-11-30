@@ -74,10 +74,14 @@ class Stack:
     fake_url: str
 
     def control(self, **data) -> None:
-        """Lập trình server smm17 giả: services=[...], services_status=500, balance="...", reset=True."""
+        """Lập trình server smm17 giả: services=[...], services_status=500, balance="...", add_status=500, statuses={...}."""
         req = urllib.request.Request(f"{self.fake_url}/__control", data=json.dumps(data).encode("utf-8"),
                                      headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=5).read()
+
+    def partner_orders(self) -> list[dict]:
+        """Các đơn server giả đã nhận qua action=add."""
+        return json.loads(urllib.request.urlopen(f"{self.fake_url}/__orders", timeout=5).read())
 
 
 @pytest.fixture(scope="session")
@@ -135,7 +139,9 @@ def stack():
         }
         backend_log = open(LOGS / "backend.log", "w", encoding="utf-8")
         procs.append(subprocess.Popen(["java", "-jar", str(jar), "--spring.profiles.active=e2e",
-                                       f"--partner.smm17.base-url={fake_url}/api/v2"], cwd=BACKEND, env=env,
+                                       f"--partner.smm17.base-url={fake_url}/api/v2",
+                                       "--orders.submit-interval=PT2S", "--orders.sync-interval=PT3S"],
+                                      cwd=BACKEND, env=env,
                                       stdout=backend_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"http://127.0.0.1:{api_port}/api/me"), "backend")
 

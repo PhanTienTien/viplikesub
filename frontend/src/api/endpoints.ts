@@ -278,3 +278,108 @@ export const catalogApi = {
   updateProduct: (id: number, p: { categoryId: number; name: string; description: string; visible: boolean }) =>
     api<void>('PUT', `/api/admin/catalog/products/${id}`, { body: p }),
 }
+
+// ---- Đơn hàng (CP3) ----
+
+export type OrderStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'PARTIAL' | 'CANCELED' | 'REJECTED' | 'NEEDS_REVIEW'
+export type SubmissionState = 'QUEUED' | 'SENDING' | 'RETRY_WAIT' | 'SENT' | 'REJECTED' | 'UNKNOWN'
+
+export interface ShopPackage {
+  id: number
+  name: string
+  unitPrice: string
+  minQty: number
+  maxQty: number
+  refill: boolean
+}
+
+export interface ShopProduct {
+  id: number
+  name: string
+  description: string | null
+  packages: ShopPackage[]
+}
+
+export interface ShopCategory {
+  id: number
+  platform: string
+  name: string
+  products: ShopProduct[]
+}
+
+export interface Quote {
+  packageId: number
+  unitPrice: string
+  quantity: number
+  total: string
+}
+
+export interface CustomerOrder {
+  id: number
+  productName: string
+  packageName: string
+  link: string
+  quantity: number
+  unitPrice: string
+  total: string
+  status: OrderStatus
+  refunded: string | null
+  startCount: number | null
+  remains: number | null
+  note: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminOrder {
+  id: number
+  userId: number
+  username: string
+  productName: string
+  packageName: string
+  partnerServiceId: string | null
+  link: string
+  quantity: number
+  unitPrice: string
+  total: string
+  status: OrderStatus
+  note: string | null
+  partnerCharge: string | null
+  startCount: number | null
+  remains: number | null
+  submissionState: SubmissionState | null
+  partnerOrderId: string | null
+  attempts: number
+  maxAttempts: number
+  nextAttemptAt: string | null
+  lastError: string | null
+  syncFailures: number
+  lastSyncedAt: string | null
+  refunded: string | null
+  refundKind: 'FULL' | 'PARTIAL' | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface OrderFilter {
+  status?: OrderStatus
+  q?: string
+  page: number
+}
+
+export const shopApi = {
+  services: () => api<ShopCategory[]>('GET', '/api/services'),
+  quote: (packageId: number, quantity: number) => api<Quote>('POST', '/api/orders/quote', { body: { packageId, quantity } }),
+  place: (packageId: number, link: string, quantity: number, note: string) =>
+    api<CustomerOrder>('POST', '/api/orders', { body: { packageId, link, quantity, note: note || null } }),
+  orders: (page: number) => api<Page<CustomerOrder>>('GET', '/api/orders', { query: { page, size: 20 } }),
+}
+
+export const adminOrderApi = {
+  list: (f: OrderFilter) => api<Page<AdminOrder>>('GET', '/api/admin/orders', { query: { ...f, size: 20 } }),
+  needsReviewCount: () => api<{ count: number }>('GET', '/api/admin/orders/needs-review-count'),
+  refund: (id: number, reason: string) => api<void>('POST', `/api/admin/orders/${id}/review/refund`, { body: { reason } }),
+  retry: (id: number, reason: string) => api<void>('POST', `/api/admin/orders/${id}/review/retry`, { body: { reason } }),
+  attach: (id: number, partnerOrderId: string, reason: string) =>
+    api<{ partnerStatus: string }>('POST', `/api/admin/orders/${id}/review/attach`, { body: { partnerOrderId, reason } }),
+}

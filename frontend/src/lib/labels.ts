@@ -1,4 +1,4 @@
-import type { AlertItem, PackageStatus, RunOutcome, TopupStatus, TxType, Tier } from '../api/endpoints'
+import type { AlertItem, OrderStatus, PackageStatus, RunOutcome, SubmissionState, TopupStatus, TxType, Tier } from '../api/endpoints'
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info'
 
@@ -40,4 +40,23 @@ export const tierLabel: Record<Tier, string> = {
   REGULAR: 'Thường',
   COLLABORATOR: 'CTV',
   AGENT: 'Đại lý',
+}
+
+export const orderStatus: Record<OrderStatus, { label: string; tone: Tone }> = {
+  QUEUED: { label: 'Chờ xử lý', tone: 'neutral' },
+  PROCESSING: { label: 'Đang chạy', tone: 'info' },
+  COMPLETED: { label: 'Hoàn thành', tone: 'success' },
+  PARTIAL: { label: 'Hoàn một phần', tone: 'warning' },
+  CANCELED: { label: 'Đã huỷ (hoàn tiền)', tone: 'danger' },
+  REJECTED: { label: 'Thất bại (hoàn tiền)', tone: 'danger' },
+  NEEDS_REVIEW: { label: 'Đang kiểm tra', tone: 'warning' },
+}
+
+export const submissionState: Record<SubmissionState, string> = {
+  QUEUED: 'Chờ gửi',
+  SENDING: 'Đang gửi',
+  RETRY_WAIT: 'Chờ gửi lại',
+  SENT: 'Đã gửi',
+  REJECTED: 'Bị từ chối',
+  UNKNOWN: 'Không rõ kết quả',
 }
