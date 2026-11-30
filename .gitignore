@@ -1,2 +1,13 @@
 .claude/
 .idea/
+
+# Bí mật / cấu hình máy
+.env
+deploy/.env
+
+# E2E
+e2e/.venv/
+e2e/logs/
+e2e/test-results/
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Một màu nhấn duy nhất, còn lại là thang trung tính. */
+@theme {
+  --color-accent: #0f6b5c;
+  --color-accent-hover: #0b5649;
+  --color-accent-soft: #e3f1ee;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-stone-50 text-stone-900 antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

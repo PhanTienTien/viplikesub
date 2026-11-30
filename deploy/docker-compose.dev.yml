@@ -1,0 +1,24 @@
+# Chỉ dùng cho máy dev: MySQL 8 cho backend chạy profile `dev`.
+# Compose production (Caddy + frontend + backend + MySQL) làm ở CP6.
+name: viplikesub-dev
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: viplikesub
+      MYSQL_USER: viplikesub
+      MYSQL_PASSWORD: viplikesub_dev
+      MYSQL_ROOT_PASSWORD: viplikesub_dev_root
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-dev:/var/lib/mysql
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uviplikesub", "-pviplikesub_dev"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  mysql-dev:

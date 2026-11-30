@@ -1,0 +1,139 @@
+"""
+Dựng môi trường SẠCH cho mỗi lần chạy E2E:
+  - MySQL 8.4 tạm thời trong Docker (xoá khi xong),
+  - backend jar build mới, admin đầu tiên tạo từ biến môi trường,
+  - frontend build mới, phục vụ bằng `vite preview` có proxy /api sang backend.
+Không có lời gọi nào ra ngoài máy (smm17 chưa dùng ở CP1).
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKEND = ROOT / "backend"
+FRONTEND = ROOT / "frontend"
+LOGS = Path(__file__).resolve().parent / "logs"
+IS_WIN = sys.platform.startswith("win")
+
+ADMIN_USERNAME = "e2eadmin"
+ADMIN_PASSWORD = "e2e-admin-password"
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def run(cmd: list[str], cwd: Path, env: dict | None = None) -> None:
+    subprocess.run(cmd, cwd=cwd, env=env, check=True, shell=False)
+
+
+def wait_for(check, what: str, timeout: float = 120) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            if check():
+                return
+        except Exception:
+            pass
+        time.sleep(1)
+    raise RuntimeError(f"Hết thời gian chờ {what}")
+
+
+def http_up(url: str) -> bool:
+    try:
+        urllib.request.urlopen(url, timeout=2)
+        return True
+    except urllib.error.HTTPError:
+        return True  # có phản hồi HTTP (401/404...) nghĩa là server đã chạy
+    except OSError:
+        return False
+
+
+@dataclass
+class Stack:
+    base_url: str
+    admin_username: str
+    admin_password: str
+
+
+@pytest.fixture(scope="session")
+def stack():
+    LOGS.mkdir(exist_ok=True)
+    db_port, api_port, web_port = free_port(), free_port(), free_port()
+    container = f"vls-e2e-{secrets.token_hex(4)}"
+    procs: list[subprocess.Popen] = []
+
+    # 1. Build mới backend + frontend.
+    mvnw = str(BACKEND / ("mvnw.cmd" if IS_WIN else "mvnw"))
+    run([mvnw, "-q", "-B", "package", "-DskipTests"], cwd=BACKEND)
+    npm = "npm.cmd" if IS_WIN else "npm"
+    run([npm, "run", "build"], cwd=FRONTEND)
+    jar = next((BACKEND / "target").glob("backend-*.jar"))
+
+    try:
+        # 2. MySQL tạm thời.
+        run(
+            [
+                "docker", "run", "-d", "--rm", "--name", container,
+                "-e", "MYSQL_DATABASE=viplikesub", "-e", "MYSQL_USER=e2e", "-e", "MYSQL_PASSWORD=e2e",
+                "-e", "MYSQL_ROOT_PASSWORD=e2e-root", "-p", f"127.0.0.1:{db_port}:3306", "mysql:8.4",
+            ],
+            cwd=ROOT,
+        )
+        wait_for(
+            lambda: subprocess.run(
+                ["docker", "exec", container, "mysql", "-ue2e", "-pe2e", "-h127.0.0.1", "-e", "select 1", "viplikesub"],
+                capture_output=True,
+            ).returncode == 0,
+            "MySQL",
+        )
+
+        # 3. Backend.
+        env = {
+            **os.environ,
+            "SERVER_PORT": str(api_port),
+            "DB_URL": f"jdbc:mysql://127.0.0.1:{db_port}/viplikesub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC",
+            "DB_USERNAME": "e2e",
+            "DB_PASSWORD": "e2e",
+            "JWT_SECRET": secrets.token_hex(32),
+            "ADMIN_BOOTSTRAP_USERNAME": ADMIN_USERNAME,
+            "ADMIN_BOOTSTRAP_EMAIL": "e2eadmin@e2e.local",
+            "ADMIN_BOOTSTRAP_PASSWORD": ADMIN_PASSWORD,
+        }
+        backend_log = open(LOGS / "backend.log", "w", encoding="utf-8")
+        procs.append(subprocess.Popen(["java", "-jar", str(jar)], cwd=BACKEND, env=env,
+                                      stdout=backend_log, stderr=subprocess.STDOUT))
+        wait_for(lambda: http_up(f"http://127.0.0.1:{api_port}/api/me"), "backend")
+
+        # 4. Frontend (vite preview + proxy /api).
+        web_env = {**os.environ, "VITE_API_TARGET": f"http://127.0.0.1:{api_port}"}
+        web_log = open(LOGS / "frontend.log", "w", encoding="utf-8")
+        vite = str(FRONTEND / "node_modules" / "vite" / "bin" / "vite.js")
+        procs.append(subprocess.Popen(
+            ["node", vite, "preview", "--host", "127.0.0.1", "--port", str(web_port), "--strictPort"],
+            cwd=FRONTEND, env=web_env, stdout=web_log, stderr=subprocess.STDOUT))
+        wait_for(lambda: http_up(f"http://127.0.0.1:{web_port}/"), "frontend")
+
+        yield Stack(f"http://127.0.0.1:{web_port}", ADMIN_USERNAME, ADMIN_PASSWORD)
+    finally:
+        for p in procs:
+            p.terminate()
+            try:
+                p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        subprocess.run(["docker", "rm", "-f", container], capture_output=True)
