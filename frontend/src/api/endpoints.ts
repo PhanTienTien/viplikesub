@@ -421,3 +421,60 @@ export const adminRefillApi = {
   list: (state: RefillState | undefined, page: number) =>
     api<Page<AdminRefill>>('GET', '/api/admin/refills', { query: { state, page, size: 20 } }),
 }
+
+// ---- Tổng quan, cài đặt, thông tin website (CP5) ----
+
+export interface DashboardDay {
+  date: string
+  orders: number
+  revenue: Money
+  topups: Money
+  partnerCharge: string
+}
+
+export interface Dashboard {
+  revenueToday: Money
+  revenue7d: Money
+  ordersToday: number
+  needsReview: number
+  pendingTopups: number
+  partnerBalance: string | null
+  partnerBalanceAt: string | null
+  activePackages: number
+  stoppedPackages: number
+  pendingAlerts: number
+  days: DashboardDay[]
+}
+
+export interface SiteInfo {
+  name: string
+  phone: string
+  zalo: string
+  email: string
+  supportUrl: string
+}
+
+export interface SiteSettings {
+  siteName: string
+  contactPhone: string
+  contactZalo: string
+  contactEmail: string
+  supportUrl: string
+  balanceWarnThreshold: string
+  balanceStopThreshold: string
+  balanceMaxAgeMinutes: number
+  topupMin: string
+  topupMax: string
+  defaultMarginPercent: string
+}
+
+export const siteApi = {
+  info: () => api<SiteInfo>('GET', '/api/site'),
+}
+
+export const opsApi = {
+  dashboard: (days: number) => api<Dashboard>('GET', '/api/admin/dashboard', { query: { days } }),
+  settings: () => api<{ settings: SiteSettings; telegramConfigured: boolean }>('GET', '/api/admin/settings'),
+  updateSettings: (s: SiteSettings) => api<{ settings: SiteSettings; telegramConfigured: boolean }>('PUT', '/api/admin/settings', { body: s }),
+  telegramTest: () => api<{ ok: boolean; error?: string }>('POST', '/api/admin/settings/telegram-test'),
+}

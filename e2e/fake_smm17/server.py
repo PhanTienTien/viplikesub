@@ -23,6 +23,8 @@ DEFAULT_BALANCE = "2500000.00"
 
 _lock = threading.Lock()
 _state: dict = {}
+# Tin Telegram giả nhận được (không bị xoá khi reset để test kiểm cảnh báo phát sinh từ trước).
+_telegram: list = []
 
 
 def _reset() -> None:
@@ -35,6 +37,7 @@ def _reset() -> None:
 
 class Handler(BaseHTTPRequestHandler):
     api_key = ""
+    telegram_token = ""
 
     def log_message(self, fmt, *args):  # im lặng
         pass
@@ -61,6 +64,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/__refills":
             with _lock:
                 self._send(200, list(_state["refills"]))
+        elif self.path == "/__telegram":
+            with _lock:
+                self._send(200, list(_telegram))
         else:
             self._send(404, {"error": "not found"})
 
@@ -76,6 +82,18 @@ class Handler(BaseHTTPRequestHandler):
                 if "statuses" in data:
                     _state["statuses"].update(data["statuses"])
             self._send(200, {"ok": True})
+            return
+
+        # Telegram giả: POST /bot<token>/sendMessage (JSON). Chỉ nhận đúng token cấu hình.
+        if self.path.startswith("/bot") and self.path.endswith("/sendMessage"):
+            token = self.path[len("/bot"):-len("/sendMessage")]
+            data = json.loads(self._body() or b"{}")
+            if token != self.telegram_token:
+                self._send(401, {"ok": False, "description": "Unauthorized"})
+                return
+            with _lock:
+                _telegram.append({"chat_id": data.get("chat_id"), "text": data.get("text")})
+            self._send(200, {"ok": True, "result": {}})
             return
 
         if self.path != "/api/v2":
@@ -142,6 +160,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     port, key = int(sys.argv[1]), sys.argv[2]
+    Handler.telegram_token = sys.argv[3] if len(sys.argv) > 3 else ""
     _reset()
     Handler.api_key = key
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)

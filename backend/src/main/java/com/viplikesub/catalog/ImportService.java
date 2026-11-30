@@ -16,6 +16,7 @@ import com.viplikesub.common.ApiException;
 import com.viplikesub.common.Times;
 import com.viplikesub.partner.snapshot.PartnerService;
 import com.viplikesub.partner.snapshot.PartnerServiceRepository;
+import com.viplikesub.settings.SettingsService;
 
 /**
  * Nhập dịch vụ smm17 từ bản chụp: mỗi dịch vụ = 1 sản phẩm + 1 gói ĐANG ẨN (HIDDEN) cho tới khi admin rà và bật.
@@ -31,14 +32,23 @@ public class ImportService {
 	private final ProductRepository products;
 	private final ServicePackageRepository packages;
 	private final AuditService audit;
+	private final SettingsService settings;
 
 	public ImportService(PartnerServiceRepository partnerServices, WebCategoryRepository categories,
-			ProductRepository products, ServicePackageRepository packages, AuditService audit) {
+			ProductRepository products, ServicePackageRepository packages, AuditService audit,
+			SettingsService settings) {
 		this.partnerServices = partnerServices;
 		this.categories = categories;
 		this.products = products;
 		this.packages = packages;
 		this.audit = audit;
+		this.settings = settings;
+	}
+
+	/** % lãi mặc định admin đặt trong Cài đặt (mặc định ban đầu 30). */
+	public BigDecimal defaultMargin() {
+		String v = settings.get("catalog.default_margin");
+		return v.isBlank() ? Pricing.DEFAULT_MARGIN_PERCENT : new BigDecimal(v);
 	}
 
 	public record Imported(String serviceId, Long productId, Long packageId, String unitPrice) {
@@ -59,7 +69,7 @@ public class ImportService {
 		if (serviceIds.size() > MAX_PER_IMPORT) {
 			throw ApiException.field("serviceIds", "Tối đa " + MAX_PER_IMPORT + " dịch vụ mỗi lần nhập");
 		}
-		BigDecimal margin = marginPercent == null ? Pricing.DEFAULT_MARGIN_PERCENT : marginPercent;
+		BigDecimal margin = marginPercent == null ? defaultMargin() : marginPercent;
 		if (margin.signum() < 0 || margin.compareTo(Pricing.MAX_MARGIN_PERCENT) > 0) {
 			throw ApiException.field("marginPercent", "Lãi phải trong khoảng 0–500%");
 		}

@@ -20,6 +20,7 @@ class NoRealPartnerInTestsTest extends IntegrationTest {
 
 	// Ghép chuỗi để chính file này không bị quét trúng.
 	private static final String REAL_HOST = "smm17" + ".net";
+	private static final String REAL_TELEGRAM = "api.telegram" + ".org";
 
 	@Autowired
 	PartnerProperties props;
@@ -43,7 +44,8 @@ class NoRealPartnerInTestsTest extends IntegrationTest {
 		try (Stream<Path> files = Files.walk(Path.of("src/test"))) {
 			offenders = files.filter(Files::isRegularFile).filter(p -> {
 				try {
-					return Files.readString(p, StandardCharsets.UTF_8).contains(REAL_HOST);
+					String s = Files.readString(p, StandardCharsets.UTF_8);
+					return s.contains(REAL_HOST) || s.contains(REAL_TELEGRAM);
 				} catch (IOException e) {
 					return false;
 				}
