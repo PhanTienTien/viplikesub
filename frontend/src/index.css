@@ -5,6 +5,8 @@
   --color-accent: #0f6b5c;
   --color-accent-hover: #0b5649;
   --color-accent-soft: #e3f1ee;
+  /* Cột biểu đồ: cùng hue với màu nhấn nhưng đủ sắc độ (đã chạy validate_palette: đạt mọi kiểm tra trên nền trắng). */
+  --color-chart: #0e8a73;
   --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 

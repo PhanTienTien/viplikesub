@@ -15,6 +15,12 @@ partner:
     api-key: test-key-S3CRET-0001
     read-timeout: 3s
 
+alert:
+  telegram:
+    # Mặc định loopback cổng 9; IntegrationTest trỏ sang FakeTelegram.
+    base-url: http://127.0.0.1:9
+    timeout: 2s
+
 app:
   scheduling:
     enabled: false

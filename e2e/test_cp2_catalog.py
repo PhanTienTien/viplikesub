@@ -34,7 +34,7 @@ def test_catalog_import_activate_autostop(browser: Browser, stack) -> None:
     ctx = browser.new_context()
     page = ctx.new_page()
     login(page, stack.base_url, stack.admin_username, stack.admin_password)
-    expect(page).to_have_url(re.compile(r"/admin/nap-tien$"))
+    expect(page).to_have_url(re.compile(r"/admin/tong-quan$"))
 
     # Kết nối + số dư.
     admin_go(page, "Đối tác")

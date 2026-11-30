@@ -36,7 +36,7 @@ def test_topup_approval_and_lock(browser: Browser, stack) -> None:
 
     # Admin đăng nhập, cấu hình tài khoản nhận tiền.
     login(admin, stack.base_url, stack.admin_username, stack.admin_password)
-    expect(admin).to_have_url(re.compile(r"/admin/nap-tien$"))
+    expect(admin).to_have_url(re.compile(r"/admin/tong-quan$"))
     admin.get_by_role("link", name="Ngân hàng").click()
     admin.get_by_label("Ngân hàng").fill("Vietcombank")
     admin.get_by_label("Số tài khoản").fill("0123456789")

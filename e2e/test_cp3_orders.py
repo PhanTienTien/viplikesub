@@ -27,8 +27,9 @@ def until(check, what: str, timeout: float = 30.0, page: Page | None = None) -> 
     raise AssertionError(f"Hết thời gian chờ: {what}{detail}")
 
 
-def setup_package(admin: Page, stack) -> None:
-    stack.control(reset=True, services=[svc(SERVICE_ID, "View TikTok nhanh", "Default", "35", 100, 100000, False)],
+def setup_package(admin: Page, stack, service_id: int = SERVICE_ID, name: str = "View TikTok nhanh",
+                  category: str = "View video") -> None:
+    stack.control(reset=True, services=[svc(service_id, name, "Default", "35", 100, 100000, False)],
                   balance="2500000")
     login(admin, stack.base_url, stack.admin_username, stack.admin_password)
     expect(admin).to_have_url(re.compile(r"/admin/"))
@@ -40,19 +41,19 @@ def setup_package(admin: Page, stack) -> None:
     admin.get_by_role("button", name="Thêm danh mục").click()
     dialog = admin.get_by_role("dialog")
     dialog.get_by_label("Nền tảng").fill("TikTok")
-    dialog.get_by_label("Tên danh mục").fill("View video")
+    dialog.get_by_label("Tên danh mục").fill(category)
     dialog.get_by_role("button", name="Lưu").click()
-    expect(admin.get_by_role("cell", name="View video")).to_be_visible()
+    expect(admin.get_by_role("cell", name=category)).to_be_visible()
 
     reload_catalog(admin)
     expect(admin.get_by_test_id("refresh-result")).to_contain_text("thành công")
-    admin.get_by_label(f"Chọn dịch vụ {SERVICE_ID}").check()
-    admin.get_by_label("Vào danh mục web").select_option(label="TikTok · View video")
+    admin.get_by_label(f"Chọn dịch vụ {service_id}").check()
+    admin.get_by_label("Vào danh mục web").select_option(label=f"TikTok · {category}")
     admin.get_by_role("button", name="Nhập thành sản phẩm").click()
     expect(admin.get_by_test_id("import-result")).to_contain_text("Đã nhập 1")
 
     admin_go(admin, "Sản phẩm & gói")
-    row = admin.get_by_test_id(f"package-row-{SERVICE_ID}")
+    row = admin.get_by_test_id(f"package-row-{service_id}")
     row.get_by_role("button", name="Bật bán").click()
     expect(row).to_contain_text("Đang bán")
 

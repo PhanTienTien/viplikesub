@@ -19,6 +19,8 @@ public interface ServicePackageRepository extends JpaRepository<ServicePackage, 
 
 	List<ServicePackage> findByStatus(PackageStatus status);
 
+	long countByStatus(PackageStatus status);
+
 	List<ServicePackage> findByProductId(Long productId);
 
 	boolean existsByPartnerServiceId(String partnerServiceId);

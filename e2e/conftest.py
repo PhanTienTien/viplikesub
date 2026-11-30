@@ -31,6 +31,8 @@ IS_WIN = sys.platform.startswith("win")
 ADMIN_USERNAME = "e2eadmin"
 ADMIN_PASSWORD = "e2e-admin-password"
 PARTNER_KEY = "e2e-partner-key"
+TELEGRAM_TOKEN = "777:e2e-telegram-token"
+TELEGRAM_CHAT = "-100777"
 FAKE_SERVER = Path(__file__).resolve().parent / "fake_smm17" / "server.py"
 
 
@@ -79,6 +81,10 @@ class Stack:
                                      headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=5).read()
 
+    def telegram_messages(self) -> list[dict]:
+        """Các tin Telegram giả đã nhận."""
+        return json.loads(urllib.request.urlopen(f"{self.fake_url}/__telegram", timeout=5).read())
+
     def partner_refills(self) -> list[dict]:
         """Các yêu cầu bảo hành server giả đã nhận."""
         return json.loads(urllib.request.urlopen(f"{self.fake_url}/__refills", timeout=5).read())
@@ -123,7 +129,7 @@ def stack():
 
         # 3. smm17 giả (loopback).
         fake_log = open(LOGS / "fake_smm17.log", "w", encoding="utf-8")
-        procs.append(subprocess.Popen([sys.executable, "-I", str(FAKE_SERVER), str(fake_port), PARTNER_KEY],
+        procs.append(subprocess.Popen([sys.executable, "-I", str(FAKE_SERVER), str(fake_port), PARTNER_KEY, TELEGRAM_TOKEN],
                                       stdout=fake_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"{fake_url}/__requests"), "smm17 giả")
 
@@ -140,11 +146,14 @@ def stack():
             "ADMIN_BOOTSTRAP_PASSWORD": ADMIN_PASSWORD,
             "SMM17_ENABLED": "true",
             "SMM17_API_KEY": PARTNER_KEY,
+            "TELEGRAM_BOT_TOKEN": TELEGRAM_TOKEN,
+            "TELEGRAM_CHAT_ID": TELEGRAM_CHAT,
         }
         backend_log = open(LOGS / "backend.log", "w", encoding="utf-8")
         procs.append(subprocess.Popen(["java", "-jar", str(jar), "--spring.profiles.active=e2e",
                                        f"--partner.smm17.base-url={fake_url}/api/v2",
-                                       "--orders.submit-interval=PT2S", "--orders.sync-interval=PT3S"],
+                                       "--orders.submit-interval=PT2S", "--orders.sync-interval=PT3S",
+                                       f"--alert.telegram.base-url={fake_url}", "--alert.dispatch-interval=PT2S"],
                                       cwd=BACKEND, env=env,
                                       stdout=backend_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"http://127.0.0.1:{api_port}/api/me"), "backend")
