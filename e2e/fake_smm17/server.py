@@ -29,7 +29,8 @@ def _reset() -> None:
     with _lock:
         _state.clear()
         _state.update({"services": [], "services_status": None, "balance": DEFAULT_BALANCE, "requests": {},
-                       "add_status": None, "add_error": None, "statuses": {}, "orders": [], "next_order": 500000})
+                       "add_status": None, "add_error": None, "statuses": {}, "orders": [], "next_order": 500000,
+                       "refill_error": None, "refills": [], "next_refill": 80000, "refill_statuses": {}})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -57,6 +58,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/__orders":
             with _lock:
                 self._send(200, list(_state["orders"]))
+        elif self.path == "/__refills":
+            with _lock:
+                self._send(200, list(_state["refills"]))
         else:
             self._send(404, {"error": "not found"})
 
@@ -66,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("reset"):
                 _reset()
             with _lock:
-                for k in ("services", "services_status", "balance", "add_status", "add_error"):
+                for k in ("services", "services_status", "balance", "add_status", "add_error", "refill_error"):
                     if k in data:
                         _state[k] = data[k]
                 if "statuses" in data:
@@ -104,8 +108,20 @@ class Handler(BaseHTTPRequestHandler):
                     oid = _state["next_order"]
                     _state["orders"].append({"order": str(oid), "link": form.get("link"),
                                              "service": form.get("service"), "quantity": form.get("quantity"),
-                                             "params": sorted(form.keys())})
+                                             "comments": form.get("comments"), "params": sorted(form.keys())})
                 self._send(200, {"order": oid})
+        elif action == "refill":
+            if state["refill_error"]:
+                self._send(200, {"error": state["refill_error"]})
+            else:
+                with _lock:
+                    _state["next_refill"] += 1
+                    rid = _state["next_refill"]
+                    _state["refills"].append({"refill": str(rid), "order": form.get("order")})
+                self._send(200, {"refill": rid})
+        elif action == "refill_status":
+            ids = (form.get("refills") or form.get("refill") or "").split(",")
+            self._send(200, {i: {"status": state["refill_statuses"].get(i, "Pending")} for i in ids})
         elif action == "status":
             ids = (form.get("orders") or form.get("order") or "").split(",")
             created = {o["order"]: o for o in state["orders"]}

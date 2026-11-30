@@ -63,7 +63,8 @@ public class SubmitWorker {
 		this.em = em;
 	}
 
-	record Job(Long submissionId, Long orderId, String serviceId, String link, long quantity) {
+	/** comments = null với đơn Default. */
+	record Job(Long submissionId, Long orderId, String serviceId, String link, long quantity, List<String> comments) {
 	}
 
 	@Scheduled(fixedDelayString = "${orders.submit-interval}", initialDelayString = "${orders.submit-interval}")
@@ -100,13 +101,14 @@ public class SubmitWorker {
 		Submission s = submissions.findById(submissionId).orElseThrow();
 		Order o = orders.findById(s.getOrderId()).orElseThrow();
 		String serviceId = packages.findById(o.getPackageId()).orElseThrow().getPartnerServiceId();
-		return new Job(s.getId(), o.getId(), serviceId, o.getLink(), o.getQuantity());
+		List<String> comments = o.getComments() == null ? null : CommentList.parse(o.getComments());
+		return new Job(s.getId(), o.getId(), serviceId, o.getLink(), o.getQuantity(), comments);
 	}
 
 	private SubmitResult send(Job job) {
 		try {
-			// Chỉ service, link, quantity. Ghi chú của khách KHÔNG BAO GIỜ được gửi.
-			return client.add(job.serviceId(), job.link(), job.quantity());
+			// Chỉ service, link, quantity (+ comments cho Custom Comments). Ghi chú của khách KHÔNG BAO GIỜ được gửi.
+			return client.add(job.serviceId(), job.link(), job.quantity(), job.comments());
 		} catch (RuntimeException e) {
 			// Lỗi ngoài dự kiến: không biết request đã đi hay chưa → coi như KHÔNG RÕ.
 			return new Unknown("Lỗi không mong đợi khi gửi: " + e.getClass().getSimpleName());
