@@ -9,12 +9,13 @@ cho khách lẻ, tính bằng VNĐ. Nguồn hàng duy nhất là smm17.net qua S
 của khách, gửi đơn sang smm17, theo dõi trạng thái, hoàn tiền đúng và bảo hành (refill). Không có bot, không có đối tác
 khác, không có đối tác giả lập, không có hệ thống tự động hoá nào khác.
 
-Trạng thái: dự án mới, repo hiện chỉ có tài liệu. Code được làm theo từng checkpoint (xem `.claude/docs/workflow.md`).
+Trạng thái: đang làm theo từng checkpoint (xem `.claude/docs/workflow.md`). CP1 (tài khoản, ví, nạp tiền, admin cơ bản) đã có code.
 
 ## 2. Công nghệ
 
-- Backend: Java 21, Spring Boot 3.x, Spring Security + JWT, Spring Data JPA, Flyway, MySQL 8, Maven (wrapper).
-- Frontend: React 18 + Vite + TypeScript + Tailwind CSS + TanStack Query.
+- Backend: Java 21, Spring Boot 4.2 (đã chốt thay 3.x vì 3.5 hết hỗ trợ miễn phí), Spring Security 7 + JWT (jjwt),
+  Spring Data JPA, Flyway, MySQL 8.4, Maven (wrapper). Jackson 3 (`tools.jackson`).
+- Frontend: React 19 + Vite 8 + TypeScript 7 + Tailwind CSS 4 + TanStack Query 5 + React Router 8, lint bằng oxlint.
 - Test: JUnit 5 (H2 cho chạy nhanh, MySQL 8 thật qua Testcontainers cho migration), PIT cho kiểm tra đột biến,
   Playwright (Python, pytest) cho E2E, server smm17 giả viết bằng Python chạy trong máy cho E2E.
 - Deploy: Docker Compose đúng 4 service: Caddy, frontend, backend, MySQL.
@@ -45,7 +46,7 @@ npm run build        # xuất ra dist/
 cd e2e
 python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt && playwright install chromium
-pytest                                          # bật smm17 giả + DB mới + app, rồi chạy các luồng
+python -I -m pytest                             # tự build, MySQL tạm + backend + frontend mới, chạy xong tự dọn
 
 # Deploy
 scripts/check-prod-config.sh deploy/.env        # bắt buộc qua trước mọi lần deploy
