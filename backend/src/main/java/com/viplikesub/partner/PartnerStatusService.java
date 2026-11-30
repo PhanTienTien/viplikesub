@@ -1,11 +1,16 @@
 package com.viplikesub.partner;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.viplikesub.alert.Alert;
+import com.viplikesub.alert.AlertService;
 import com.viplikesub.common.Times;
 import com.viplikesub.partner.snapshot.CatalogRun;
 import com.viplikesub.partner.snapshot.CatalogRunRepository;
@@ -21,6 +26,11 @@ public class PartnerStatusService {
 	public static final String BALANCE_AT = "partner.balance_at";
 	public static final String LAST_ERROR = "partner.last_error";
 	public static final String LAST_ERROR_AT = "partner.last_error_at";
+	public static final String WARN_THRESHOLD = "balance.warn_threshold";
+	public static final String STOP_THRESHOLD = "balance.stop_threshold";
+	public static final String MAX_AGE_MINUTES = "balance.max_age_minutes";
+	static final String WARNED = "partner.balance_warned";
+	static final String STOPPED = "partner.balance_stopped";
 
 	private final Smm17Client client;
 	private final PartnerProperties props;
@@ -28,9 +38,11 @@ public class PartnerStatusService {
 	private final CatalogRunRepository runs;
 	private final PartnerServiceRepository services;
 	private final TransactionTemplate tx;
+	private final AlertService alerts;
 
 	public PartnerStatusService(Smm17Client client, PartnerProperties props, SettingsService settings,
-			CatalogRunRepository runs, PartnerServiceRepository services, TransactionTemplate tx) {
+			CatalogRunRepository runs, PartnerServiceRepository services, TransactionTemplate tx, AlertService alerts) {
+		this.alerts = alerts;
 		this.client = client;
 		this.props = props;
 		this.settings = settings;
@@ -60,6 +72,7 @@ public class PartnerStatusService {
 				settings.set(CURRENCY, b.currency());
 				settings.set(BALANCE_AT, now);
 				settings.set(LAST_ERROR, "");
+				checkThresholds(b.balance());
 			});
 		} catch (PartnerException e) {
 			tx.executeWithoutResult(s -> {
@@ -78,10 +91,52 @@ public class PartnerStatusService {
 				runs.findTopByOutcomeOrderByIdDesc(CatalogRun.Outcome.OK).orElse(null), services.countByPresentTrue());
 	}
 
-	/** Số dư đo gần nhất (null nếu chưa đo được). Dùng ở CP3 để chặn đơn khi số dư thấp. */
-	public BigDecimal lastBalance() {
+	/** Cảnh báo khi số dư vượt xuống ngưỡng; báo 1 lần mỗi lần vượt xuống (cờ trong settings). */
+	private void checkThresholds(BigDecimal balance) {
+		BigDecimal warn = settings.getDecimal(WARN_THRESHOLD);
+		BigDecimal stop = settings.getDecimal(STOP_THRESHOLD);
+		boolean belowWarn = balance.compareTo(warn) < 0;
+		boolean belowStop = balance.compareTo(stop) < 0;
+		if (belowWarn && !"1".equals(settings.get(WARNED))) {
+			alerts.raise(Alert.Level.WARN, "partner_balance_low",
+					"Số dư đối tác còn " + balance.toPlainString() + "đ, dưới ngưỡng cảnh báo " + warn.toPlainString() + "đ");
+		}
+		if (belowStop && !"1".equals(settings.get(STOPPED))) {
+			alerts.raise(Alert.Level.CRITICAL, "partner_balance_stop", "Số dư đối tác còn " + balance.toPlainString()
+					+ "đ, dưới ngưỡng dừng " + stop.toPlainString() + "đ: đang từ chối đơn mới");
+		}
+		settings.set(WARNED, belowWarn ? "1" : "0");
+		settings.set(STOPPED, belowStop ? "1" : "0");
+	}
+
+	/** Lần đo thành công gần nhất (null nếu chưa đo được). */
+	public record BalanceSnapshot(BigDecimal balance, LocalDateTime measuredAt) {
+	}
+
+	public BalanceSnapshot lastBalance() {
 		String v = settings.get(BALANCE);
-		return v.isBlank() ? null : new BigDecimal(v);
+		String at = settings.get(BALANCE_AT);
+		if (v.isBlank() || at.isBlank()) {
+			return null;
+		}
+		return new BalanceSnapshot(new BigDecimal(v),
+				OffsetDateTime.parse(at).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
+	}
+
+	/**
+	 * Có nhận đơn mới được không (không gọi mạng): đã đo được số dư trong {@value #MAX_AGE_MINUTES} phút gần nhất và
+	 * số dư ≥ ngưỡng dừng.
+	 */
+	public boolean acceptsOrders() {
+		BalanceSnapshot b = lastBalance();
+		if (b == null) {
+			return false;
+		}
+		long maxAge = settings.getDecimal(MAX_AGE_MINUTES).longValue();
+		if (b.measuredAt().isBefore(Times.now().minusMinutes(maxAge))) {
+			return false;
+		}
+		return b.balance().compareTo(settings.getDecimal(STOP_THRESHOLD)) >= 0;
 	}
 
 	private static String blankToNull(String s) {

@@ -18,7 +18,7 @@ export function LoginPage() {
     onSuccess: (s) => {
       signIn(s)
       const from = (location.state as { from?: string } | null)?.from
-      navigate(from ?? (s.role === 'ADMIN' ? '/admin' : '/vi'), { replace: true })
+      navigate(from ?? (s.role === 'ADMIN' ? '/admin' : '/dich-vu'), { replace: true })
     },
   })
 
@@ -59,7 +59,7 @@ export function RegisterPage() {
     mutationFn: () => authApi.register(username, email, password),
     onSuccess: (s) => {
       signIn(s)
-      navigate('/vi', { replace: true })
+      navigate('/dich-vu', { replace: true })
     },
   })
 
