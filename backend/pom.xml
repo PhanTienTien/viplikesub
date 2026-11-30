@@ -175,6 +175,11 @@
 								<param>com.viplikesub.order.CommentList</param>
 								<param>com.viplikesub.refill.RefillService</param>
 								<param>com.viplikesub.refill.RefillSyncWorker</param>
+								<param>com.viplikesub.alert.AlertDispatchWorker</param>
+								<param>com.viplikesub.alert.TelegramSender</param>
+								<param>com.viplikesub.admin.DashboardService</param>
+								<param>com.viplikesub.settings.SiteSettingsService</param>
+								<param>com.viplikesub.common.UrlPolicy</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.viplikesub.*</param>

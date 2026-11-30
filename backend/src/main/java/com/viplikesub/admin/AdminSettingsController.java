@@ -1,32 +1,45 @@
 package com.viplikesub.admin;
 
+import java.math.BigDecimal;
+import java.util.Map;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.viplikesub.alert.TelegramSender;
 import com.viplikesub.audit.AuditService;
 import com.viplikesub.auth.AuthUser;
+import com.viplikesub.common.ApiException;
 import com.viplikesub.settings.SettingsService;
 import com.viplikesub.settings.SettingsService.BankInfo;
+import com.viplikesub.settings.SiteSettingsService;
+import com.viplikesub.settings.SiteSettingsService.AdminSettings;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** CP1: chỉ thông tin ngân hàng để nạp tiền dùng được. Cài đặt đầy đủ ở CP5. */
 @RestController
 @RequestMapping("/api/admin/settings")
 public class AdminSettingsController {
 
 	private final SettingsService settings;
+	private final SiteSettingsService site;
+	private final TelegramSender telegram;
 	private final AuditService audit;
 
-	public AdminSettingsController(SettingsService settings, AuditService audit) {
+	public AdminSettingsController(SettingsService settings, SiteSettingsService site, TelegramSender telegram,
+			AuditService audit) {
 		this.settings = settings;
+		this.site = site;
+		this.telegram = telegram;
 		this.audit = audit;
 	}
 
@@ -34,6 +47,43 @@ public class AdminSettingsController {
 			@NotBlank(message = "Vui lòng nhập tên ngân hàng") @Size(max = 100, message = "Quá dài") String bankName,
 			@NotBlank(message = "Vui lòng nhập số tài khoản") @Size(max = 50, message = "Quá dài") String accountNumber,
 			@NotBlank(message = "Vui lòng nhập chủ tài khoản") @Size(max = 100, message = "Quá dài") String accountName) {
+	}
+
+	/** Không bao giờ trả token Telegram, chỉ cho biết đã cấu hình hay chưa. */
+	public record SettingsResponse(AdminSettings settings, boolean telegramConfigured) {
+	}
+
+	public record SettingsRequest(String siteName, String contactPhone, String contactZalo, String contactEmail,
+			String supportUrl, @NotNull(message = "Nhập ngưỡng cảnh báo") BigDecimal balanceWarnThreshold,
+			@NotNull(message = "Nhập ngưỡng dừng") BigDecimal balanceStopThreshold,
+			@NotNull(message = "Nhập số phút") Integer balanceMaxAgeMinutes,
+			@NotNull(message = "Nhập mức nạp tối thiểu") BigDecimal topupMin,
+			@NotNull(message = "Nhập mức nạp tối đa") BigDecimal topupMax,
+			@NotNull(message = "Nhập % lãi mặc định") BigDecimal defaultMarginPercent) {
+	}
+
+	@GetMapping
+	public SettingsResponse get() {
+		return new SettingsResponse(site.get(), telegram.configured());
+	}
+
+	@PutMapping
+	public SettingsResponse update(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody SettingsRequest r) {
+		AdminSettings s = site.update(me.id(), new AdminSettings(r.siteName(), r.contactPhone(), r.contactZalo(),
+				r.contactEmail(), r.supportUrl(), r.balanceWarnThreshold(), r.balanceStopThreshold(),
+				r.balanceMaxAgeMinutes(), r.topupMin(), r.topupMax(), r.defaultMarginPercent()));
+		return new SettingsResponse(s, telegram.configured());
+	}
+
+	/** Gửi 1 tin thử (NGOÀI transaction). */
+	@PostMapping("/telegram-test")
+	public Map<String, Object> telegramTest(@AuthenticationPrincipal AuthUser me) {
+		if (!telegram.configured()) {
+			throw ApiException.badRequest("telegram_not_configured",
+					"Chưa cấu hình TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID trên máy chủ");
+		}
+		TelegramSender.Result r = telegram.send("[" + site.publicSite().name() + "] Tin thử từ trang quản trị (" + me.username() + ")");
+		return r.ok() ? Map.of("ok", true) : Map.of("ok", false, "error", r.error());
 	}
 
 	@GetMapping("/bank")

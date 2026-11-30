@@ -42,15 +42,22 @@ public abstract class IntegrationTest {
 	/** Server smm17 giả loopback dùng chung cho mọi test tích hợp. Không test nào gọi đối tác thật. */
 	protected static final FakeSmm17 FAKE = FakeSmm17.get();
 
+	/** Server Telegram giả loopback. Không test nào gửi Telegram thật. */
+	protected static final FakeTelegram TELEGRAM = FakeTelegram.get();
+
 	@DynamicPropertySource
 	static void partnerProperties(DynamicPropertyRegistry registry) {
 		registry.add("partner.smm17.base-url", FAKE::url);
+		registry.add("alert.telegram.base-url", TELEGRAM::url);
+		registry.add("alert.telegram.bot-token", () -> FakeTelegram.TOKEN);
+		registry.add("alert.telegram.chat-id", () -> FakeTelegram.CHAT);
 	}
 
 	@BeforeEach
 	void setUpMvc() {
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 		FAKE.reset();
+		TELEGRAM.reset();
 	}
 
 	protected record Account(Long id, String username, String email, String password, String token) {

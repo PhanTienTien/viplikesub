@@ -13,6 +13,8 @@ public interface TopupRequestRepository extends JpaRepository<TopupRequest, Long
 
 	boolean existsByCode(String code);
 
+	long countByStatus(TopupStatus status);
+
 	Page<TopupRequest> findByUserId(Long userId, Pageable pageable);
 
 	/**

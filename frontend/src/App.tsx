@@ -6,6 +6,8 @@ import { ServicesPage } from './pages/ServicesPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
 import { RefillsPage } from './pages/admin/RefillsPage'
+import { DashboardPage } from './pages/admin/DashboardPage'
+import { SettingsPage } from './pages/admin/SettingsPage'
 import { AccountPage } from './pages/AccountPage'
 import { UsersPage } from './pages/admin/UsersPage'
 import { TopupsPage } from './pages/admin/TopupsPage'
@@ -36,7 +38,9 @@ export default function App() {
 
         <Route element={<RequireAuth admin />}>
           <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<Navigate to="/admin/nap-tien" replace />} />
+            <Route index element={<Navigate to="/admin/tong-quan" replace />} />
+            <Route path="tong-quan" element={<DashboardPage />} />
+            <Route path="cai-dat" element={<SettingsPage />} />
             <Route path="nguoi-dung" element={<UsersPage />} />
             <Route path="nap-tien" element={<TopupsPage />} />
             <Route path="ngan-hang" element={<BankPage />} />
