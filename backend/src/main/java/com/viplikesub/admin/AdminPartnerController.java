@@ -78,7 +78,8 @@ public class AdminPartnerController {
 	}
 
 	public record ImportRequest(@NotEmpty(message = "Chọn ít nhất một dịch vụ") List<String> serviceIds,
-			@NotNull(message = "Chọn danh mục web") Long categoryId, BigDecimal marginPercent, Boolean allowDuplicate) {
+			@NotNull(message = "Chọn danh mục web") Long categoryId, BigDecimal marginPercent, Boolean allowDuplicate,
+			Map<String, BigDecimal> unitPrices) {
 	}
 
 	@GetMapping
@@ -134,7 +135,7 @@ public class AdminPartnerController {
 	public ImportService.Result importServices(@AuthenticationPrincipal AuthUser me,
 			@Valid @RequestBody ImportRequest req) {
 		return importer.importServices(me.id(), req.serviceIds(), req.categoryId(), req.marginPercent(),
-				Boolean.TRUE.equals(req.allowDuplicate()));
+				Boolean.TRUE.equals(req.allowDuplicate()), req.unitPrices());
 	}
 
 	private static String blank(String s) {

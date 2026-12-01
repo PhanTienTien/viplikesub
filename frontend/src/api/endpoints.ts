@@ -261,8 +261,9 @@ export const partnerApi = {
   refresh: () => api<CatalogRunInfo>('POST', '/api/admin/partner/catalog/refresh'),
   services: (f: ServiceFilter) => api<Page<PartnerServiceRow>>('GET', '/api/admin/partner/services', { query: { ...f, size: 50 } }),
   categories: () => api<string[]>('GET', '/api/admin/partner/services/categories'),
-  importServices: (serviceIds: string[], categoryId: number, marginPercent: string, allowDuplicate: boolean) =>
-    api<ImportResult>('POST', '/api/admin/partner/services/import', { body: { serviceIds, categoryId, marginPercent, allowDuplicate } }),
+  /** unitPrices: giá bán MỖI LƯỢT admin sửa tay theo mã dịch vụ; dịch vụ không có trong map dùng giá theo % lãi. */
+  importServices: (serviceIds: string[], categoryId: number, marginPercent: string, allowDuplicate: boolean, unitPrices: Record<string, string> = {}) =>
+    api<ImportResult>('POST', '/api/admin/partner/services/import', { body: { serviceIds, categoryId, marginPercent, allowDuplicate, unitPrices } }),
   alerts: (page: number) => api<Page<AlertItem>>('GET', '/api/admin/alerts', { query: { page, size: 30 } }),
 }
 
