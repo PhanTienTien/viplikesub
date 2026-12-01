@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { shopApi, type CustomerOrder, type ShopPackage, type ShopProduct } from '../api/endpoints'
-import { MessageSquareText, ShieldCheck } from 'lucide-react'
+import { MessageSquareText, ShieldCheck, Star } from 'lucide-react'
+import { useFavorites } from '../lib/favorites'
 import { PlatformIcon } from '../components/PlatformIcon'
 import { Button, Empty, ErrorNote, Field, Modal, Money, PageTitle, Receipt, Select, TextArea } from '../components/ui'
 import { fieldError } from '../components/table'
@@ -15,18 +16,74 @@ interface Picked {
 
 const PRICE_HELP = 'Giá cho 1000 lượt, làm tròn để dễ so sánh. Tiền thật tính theo giá từng lượt × số lượng'
 
+/** Nút ngôi sao: sao vàng đặc = đã yêu thích. Vùng bấm 36px dù icon chỉ 18px. */
+function FavoriteStar({ on, name, onClick }: { on: boolean; name: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      aria-label={on ? `Bỏ yêu thích ${name}` : `Thêm vào yêu thích ${name}`}
+      title={on ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+      className={`-my-1.5 -ml-2 flex size-9 shrink-0 items-center justify-center rounded-lg transition-[color,background-color,transform] duration-150 active:scale-90 ${
+        on ? 'text-amber-500 hover:bg-amber-50' : 'text-stone-300 hover:bg-stone-100 hover:text-amber-500'
+      }`}
+    >
+      <Star size={18} strokeWidth={1.75} fill={on ? 'currentColor' : 'none'} aria-hidden />
+    </button>
+  )
+}
+
+/** Thông báo nổi ở cuối màn hình khi lưu yêu thích lỗi (VD hết lượt theo số dư). Tự ẩn sau 6 giây. */
+function FavoriteToast({ error, onClose }: { error: unknown; onClose: () => void }) {
+  useEffect(() => {
+    if (!error) return
+    const t = setTimeout(onClose, 6000)
+    return () => clearTimeout(t)
+  }, [error, onClose])
+  if (!error) return null
+  const message = error instanceof Error ? error.message : 'Không lưu được, vui lòng thử lại'
+  return (
+    <div
+      role="alert"
+      data-testid="favorite-toast"
+      className="page-enter fixed inset-x-4 bottom-6 z-50 mx-auto flex max-w-lg items-start gap-3 rounded-xl bg-stone-900 px-4 py-3 text-sm text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
+    >
+      <Star size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-amber-400" aria-hidden />
+      <span className="flex-1">{message}</span>
+      <Link to="/vi" className="shrink-0 font-medium text-amber-300 hover:underline">
+        Nạp tiền
+      </Link>
+    </div>
+  )
+}
+
 /** Nút lọc nền tảng: icon thương hiệu + tên + số dịch vụ. */
-function PlatformChip({ label, platform, count, active, onClick }: { label: string; platform?: string; count: number; active: boolean; onClick: () => void }) {
+function PlatformChip({
+  label,
+  platform,
+  icon,
+  count,
+  active,
+  onClick,
+}: {
+  label: string
+  platform?: string
+  icon?: ReactNode
+  count: number
+  active: boolean
+  onClick: () => void
+}) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
       className={`flex h-10 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-sm font-medium transition-[color,background-color,border-color] duration-150 ${
-        platform ? 'pl-1.5' : 'pl-3.5'
+        platform || icon ? 'pl-1.5' : 'pl-3.5'
       } ${active ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'}`}
     >
-      {platform ? <PlatformIcon platform={platform} size={28} className="rounded-full" /> : null}
+      {icon ?? (platform ? <PlatformIcon platform={platform} size={28} className="rounded-full" /> : null)}
       {label}
       <span className={`text-xs tabular-nums ${active ? 'text-stone-300' : 'text-stone-500'}`}>{count}</span>
     </button>
@@ -39,9 +96,12 @@ export function ServicesPage() {
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Picked | null>(null)
 
-  // Lọc qua đường dẫn để thanh bên trái và trang này cùng một trạng thái: ?nen-tang=… hoặc ?san-pham=ID.
+  const favorites = useFavorites()
+
+  // Lọc qua đường dẫn để thanh bên trái và trang này cùng một trạng thái: ?nen-tang=…, ?san-pham=ID hoặc ?yeu-thich=1.
   const [params, setParams] = useSearchParams()
   const productId = params.get('san-pham')
+  const onlyFavorites = params.get('yeu-thich') === '1'
   const platform = params.get('nen-tang') ?? ''
   const setPlatform = (v: string) => {
     setCategoryId('')
@@ -55,6 +115,11 @@ export function ServicesPage() {
     return [...m.entries()]
   }, [data])
   const total = platforms.reduce((s, [, n]) => s + n, 0)
+  // Chỉ đếm gói yêu thích còn đang bán (gói ngừng bán vẫn lưu nhưng không hiện).
+  const favoriteCount = useMemo(
+    () => data.reduce((s, c) => s + c.products.reduce((t, p) => t + p.packages.filter((k) => favorites.ids.has(k.id)).length, 0), 0),
+    [data, favorites.ids],
+  )
   const focused = useMemo(
     () => (productId ? data.flatMap((c) => c.products.map((p) => ({ c, p }))).find((x) => String(x.p.id) === productId) : undefined),
     [data, productId],
@@ -66,21 +131,38 @@ export function ServicesPage() {
       .filter((c) => !categoryId || String(c.id) === categoryId)
       .map((c) => ({
         ...c,
-        products: c.products.filter(
-          (p) =>
-            (!productId || String(p.id) === productId) &&
-            (!needle || p.name.toLowerCase().includes(needle) || p.packages.some((k) => k.name.toLowerCase().includes(needle))),
-        ),
+        products: c.products
+          .map((p) => (onlyFavorites ? { ...p, packages: p.packages.filter((k) => favorites.ids.has(k.id)) } : p))
+          .filter(
+            (p) =>
+              p.packages.length > 0 &&
+              (!productId || String(p.id) === productId) &&
+              (!needle || p.name.toLowerCase().includes(needle) || p.packages.some((k) => k.name.toLowerCase().includes(needle))),
+          ),
       }))
       .filter((c) => c.products.length > 0)
-  }, [data, platform, categoryId, q, productId])
+  }, [data, platform, categoryId, q, productId, onlyFavorites, favorites.ids])
 
   return (
     <>
       <PageTitle sub="Chọn gói, dán link và số lượng. Tổng tiền hiện trước khi đặt">Dịch vụ</PageTitle>
 
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Lọc theo nền tảng">
-        <PlatformChip label="Tất cả" count={total} active={!platform && !productId} onClick={() => setPlatform('')} />
+        <PlatformChip label="Tất cả" count={total} active={!platform && !productId && !onlyFavorites} onClick={() => setPlatform('')} />
+        <PlatformChip
+          label="Yêu thích"
+          icon={
+            <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+              <Star size={15} strokeWidth={1.75} fill="currentColor" />
+            </span>
+          }
+          count={favoriteCount}
+          active={onlyFavorites}
+          onClick={() => {
+            setCategoryId('')
+            setParams(onlyFavorites ? {} : { 'yeu-thich': '1' })
+          }}
+        />
         {platforms.map(([p, n]) => (
           <PlatformChip key={p} label={p} platform={p} count={n} active={platform === p} onClick={() => setPlatform(platform === p ? '' : p)} />
         ))}
@@ -112,7 +194,20 @@ export function ServicesPage() {
       ) : null}
 
       <ErrorNote error={services.error} />
-      {services.data && visible.length === 0 ? <Empty>Không có dịch vụ phù hợp</Empty> : null}
+      {services.data && visible.length === 0 ? (
+        onlyFavorites && favoriteCount === 0 ? (
+          <Empty>Chưa có gói yêu thích. Bấm ngôi sao cạnh gói để thêm vào đây</Empty>
+        ) : (
+          <Empty>Không có dịch vụ phù hợp</Empty>
+        )
+      ) : null}
+      {onlyFavorites && favorites.loaded ? (
+        <p className="mb-4 text-sm text-stone-600" data-testid="favorite-quota">
+          Đã dùng <span className="money font-medium text-stone-900">{favorites.ids.size}/{favorites.limit}</span> gói yêu thích · mỗi{' '}
+          <span className="money">{formatVnd(favorites.amountPerSlot)}</span> trong ví được thêm 1 gói
+        </p>
+      ) : null}
+      <FavoriteToast error={favorites.error} onClose={favorites.clearError} />
 
       {visible.length > 0 ? (
         <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
@@ -142,26 +237,29 @@ export function ServicesPage() {
                       data-testid={`shop-package-${k.id}`}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors hover:bg-stone-50 md:grid-cols-[minmax(0,1fr)_10rem_6rem_7rem_7rem]"
                     >
-                      <div className="col-span-2 min-w-0 md:col-span-1">
-                        <p className="text-[15px] text-stone-900">{k.name}</p>
-                        {p.name !== k.name ? <p className="mt-0.5 text-xs text-stone-500">{p.name}</p> : null}
-                        {p.description ? <p className="mt-0.5 text-xs text-stone-500">{p.description}</p> : null}
-                        {k.refill || k.customComments ? (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {k.refill ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800 ring-1 ring-emerald-200 ring-inset">
-                                <ShieldCheck size={12} strokeWidth={1.75} aria-hidden />
-                                Có bảo hành
-                              </span>
-                            ) : null}
-                            {k.customComments ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800 ring-1 ring-sky-200 ring-inset">
-                                <MessageSquareText size={12} strokeWidth={1.75} aria-hidden />
-                                Bình luận theo yêu cầu
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
+                      <div className="col-span-2 flex min-w-0 items-start gap-2 md:col-span-1">
+                        <FavoriteStar on={favorites.ids.has(k.id)} name={k.name} onClick={() => favorites.toggle(k.id)} />
+                        <div className="min-w-0">
+                          <p className="text-[15px] text-stone-900">{k.name}</p>
+                          {p.name !== k.name ? <p className="mt-0.5 text-xs text-stone-500">{p.name}</p> : null}
+                          {p.description ? <p className="mt-0.5 text-xs text-stone-500">{p.description}</p> : null}
+                          {k.refill || k.customComments ? (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {k.refill ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800 ring-1 ring-emerald-200 ring-inset">
+                                  <ShieldCheck size={12} strokeWidth={1.75} aria-hidden />
+                                  Có bảo hành
+                                </span>
+                              ) : null}
+                              {k.customComments ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800 ring-1 ring-sky-200 ring-inset">
+                                  <MessageSquareText size={12} strokeWidth={1.75} aria-hidden />
+                                  Bình luận theo yêu cầu
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
                       <div className="md:text-right">
                         <span className="money text-base font-medium text-accent">{formatVnd(per1000(k.unitPrice))}</span>

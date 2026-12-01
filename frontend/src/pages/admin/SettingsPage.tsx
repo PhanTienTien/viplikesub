@@ -33,7 +33,7 @@ function SettingsForm({ initial, telegramConfigured }: { initial: SiteSettings; 
   const test = useMutation({ mutationFn: opsApi.telegramTest })
 
   const set = <K extends keyof SiteSettings>(k: K) => (e: { target: { value: string } }) =>
-    setS({ ...s, [k]: k === 'balanceMaxAgeMinutes' ? Number(e.target.value) : e.target.value })
+    setS({ ...s, [k]: k === 'balanceMaxAgeMinutes' || k === 'favoriteFreeSlots' ? Number(e.target.value) : e.target.value })
   const err = save.error
   const f = (k: keyof SiteSettings) => fieldError(err, k)
 
@@ -67,6 +67,26 @@ function SettingsForm({ initial, telegramConfigured }: { initial: SiteSettings; 
             <Field label="Nạp tối thiểu (đ)" inputMode="numeric" value={s.topupMin} onChange={set('topupMin')} error={f('topupMin')} />
             <Field label="Nạp tối đa (đ)" inputMode="numeric" value={s.topupMax} onChange={set('topupMax')} error={f('topupMax')} />
             <Field label="% lãi mặc định khi nhập dịch vụ" inputMode="decimal" value={s.defaultMarginPercent} onChange={set('defaultMarginPercent')} error={f('defaultMarginPercent')} />
+          </div>
+        </Card>
+        <Card title="Gói yêu thích của khách">
+          <div className="flex flex-col gap-3">
+            <Field
+              label="Số tiền trong ví cho mỗi gói yêu thích (đ)"
+              inputMode="numeric"
+              value={s.favoriteAmountPerSlot}
+              onChange={set('favoriteAmountPerSlot')}
+              error={f('favoriteAmountPerSlot')}
+              hint="VD 50000: ví 500.000đ được thêm 10 gói, ngoài số gói miễn phí"
+            />
+            <Field
+              label="Số gói yêu thích miễn phí"
+              type="number"
+              value={String(s.favoriteFreeSlots)}
+              onChange={set('favoriteFreeSlots')}
+              error={f('favoriteFreeSlots')}
+              hint="Cộng thêm cho mọi khách, kể cả ví trống. Tối đa toàn bộ 500 gói"
+            />
           </div>
         </Card>
         <Card title="Cảnh báo Telegram">
