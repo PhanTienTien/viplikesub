@@ -8,7 +8,7 @@ export function BankPage() {
   const bank = useQuery({ queryKey: ['admin', 'bank'], queryFn: adminApi.bank })
   return (
     <>
-      <PageTitle sub="Khách thấy thông tin này khi tạo yêu cầu nạp tiền.">Tài khoản nhận tiền</PageTitle>
+      <PageTitle sub="Khách thấy thông tin này khi tạo yêu cầu nạp tiền">Tài khoản nhận tiền</PageTitle>
       <Card className="max-w-lg">
         <ErrorNote error={bank.error} />
         {bank.data ? <BankForm initial={bank.data} /> : null}

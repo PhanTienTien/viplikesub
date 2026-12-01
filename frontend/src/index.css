@@ -1,23 +1,121 @@
 @import "tailwindcss";
 
-/* Một màu nhấn duy nhất, còn lại là thang trung tính. */
+/* Font tự host (CSP chỉ cho tài nguyên cùng nguồn). Be Vietnam Pro vẽ riêng cho tiếng Việt; Plex Mono cho con số tiền. */
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+/* latin-ext có chữ "đ" của số tiền. */
+@import "@fontsource/ibm-plex-mono/latin-ext-400.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-500.css";
+
+/*
+ * Hướng thiết kế (unslop): quầy giao dịch / biên lai. Nền graphite trung tính, MỘT màu nhấn (xanh = đã xác nhận / tiền),
+ * chi tiết riêng: con số tiền kiểu biên lai (mono, chữ số đều) với đường kẻ chấm — chỉ dùng ở chỗ có tiền.
+ * Thang xám "stone" của Tailwind được đặt lại thành ramp graphite để mọi màn hình dùng chung một ramp.
+ */
 @theme {
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  --color-stone-50: #fafafa;   /* nền trang */
+  --color-stone-100: #f4f4f5;  /* bề mặt nổi: hàng đang chọn, ô nhập */
+  --color-stone-200: #e7e7e9;  /* đường viền mảnh */
+  --color-stone-300: #d4d4d8;
+  --color-stone-400: #a1a1aa;
+  --color-stone-500: #71717a;  /* chữ phụ / meta */
+  --color-stone-600: #52525b;  /* chữ thứ hai */
+  --color-stone-700: #3f3f46;
+  --color-stone-800: #27272a;
+  --color-stone-900: #171717;  /* chữ chính */
+
   --color-accent: #0f6b5c;
   --color-accent-hover: #0b5649;
-  --color-accent-soft: #e3f1ee;
-  /* Cột biểu đồ: cùng hue với màu nhấn nhưng đủ sắc độ (đã chạy validate_palette: đạt mọi kiểm tra trên nền trắng). */
+  --color-accent-soft: #e6f2ef;
+  /* Cột biểu đồ: cùng hue, đủ sắc độ (đã chạy validate_palette: đạt mọi kiểm tra trên nền trắng). */
   --color-chart: #0e8a73;
-  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Thanh bên tối (graphite đậm) + màu nhấn sáng hơn để đọc trên nền tối. */
+  --color-side: #141417;
+  --color-side-hover: #1f1f24;
+  --color-side-active: #2a2a31;
+  --color-side-line: #2a2a31;
+  --color-side-text: #c9c9d1;
+  --color-side-muted: #8b8b95;
+  --color-accent-bright: #4cc3a5;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   html {
     color-scheme: light;
+    overflow-x: clip;
+  }
+  /* Màn rộng (≥ 1600px): chữ to hơn một nấc để nội dung không bị nhỏ giữa khoảng trống. */
+  @media (min-width: 1600px) {
+    html {
+      font-size: 17px;
+    }
   }
   body {
     @apply bg-stone-50 text-stone-900 antialiased;
+    overflow-x: clip;
+    font-feature-settings: "ss01" 0;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-medium;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@layer components {
+  /* Con số tiền kiểu biên lai: mono, chữ số đều. */
+  .money {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+  /* Đường kẻ chấm của biên lai. */
+  .receipt-rule {
+    border-top: 1px dashed var(--color-stone-300);
+  }
+  /* Vào trang: hiện dần + trồi 6px, 220ms, một lần. Tắt khi người dùng giảm chuyển động. */
+  .page-enter {
+    animation: page-in 220ms var(--ease-out) both;
+  }
+  /* Danh sách: từng nhóm hiện lần lượt, trễ tối đa 240ms. */
+  .rise-in {
+    animation: page-in 260ms var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 6) * 40ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page-enter,
+    .rise-in {
+      animation: none;
+    }
+  }
+  .side-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-side-active) transparent;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
