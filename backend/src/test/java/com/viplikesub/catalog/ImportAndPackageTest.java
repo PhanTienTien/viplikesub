@@ -82,6 +82,42 @@ class ImportAndPackageTest extends CatalogIntegrationTest {
 	}
 
 	@Test
+	void manualSellPriceOverridesMarginAndIsAudited() throws Exception {
+		int b = freshBase();
+		// rate 35 → giá vốn 0,035 / lượt
+		refreshWith(catalog(svc(b + 1, "Default", "35", 100, 5000, false), svc(b + 2, "Default", "35", 100, 5000, false),
+				svc(b + 3, "Default", "35", 100, 5000, false), svc(b + 4, "Default", "35", 100, 5000, false)));
+		Long cat = category().getId();
+		String s1 = String.valueOf(b + 1), s2 = String.valueOf(b + 2), s3 = String.valueOf(b + 3), s4 = String.valueOf(b + 4);
+
+		var r = importer.importServices(adminId(), List.of(s1, s2, s3, s4), cat, null, false,
+				Map.of(s1, d("0.0800"), s3, d("0.0349"), s4, d("0.035")));
+
+		assertThat(r.imported()).extracting(ImportService.Imported::serviceId).containsExactly(s1, s2, s4);
+		assertThat(r.imported().get(0).unitPrice()).isEqualTo("0.08"); // giá sửa tay
+		assertThat(r.imported().get(1).unitPrice()).isEqualTo("0.05"); // không sửa → theo % lãi
+		assertThat(r.imported().get(2).unitPrice()).isEqualTo("0.035"); // bằng giá vốn vẫn nhập (bật bán sẽ chặn)
+		assertThat(r.skipped()).singleElement().satisfies(sk -> {
+			assertThat(sk.serviceId()).isEqualTo(s3);
+			assertThat(sk.reason()).isEqualTo("Giá bán thấp hơn giá vốn");
+		});
+		assertThat(packages.findById(r.imported().getFirst().packageId()).orElseThrow().getUnitPrice())
+				.isEqualByComparingTo("0.08");
+		assertThat(auditLogs.findAll()).anySatisfy(a -> assertThat(a.getPayload())
+				.contains("manualPrices=" + s1 + ":0.08," + s4 + ":0.035").doesNotContain(s3 + ":"));
+	}
+
+	@Test
+	void manualSellPriceIsValidated() throws Exception {
+		Long cat = category().getId();
+		Long admin = adminId();
+		for (String bad : List.of("0", "-1", "0.00001")) {
+			assertThatThrownBy(() -> importer.importServices(admin, List.of("1"), cat, null, false, Map.of("1", d(bad))))
+					.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getFields()).containsKey("unitPrices"));
+		}
+	}
+
+	@Test
 	void removedServicesCannotBeImported() throws Exception {
 		int b = freshBase();
 		refreshWith(catalog(svc(b + 1, "Default", "35", 100, 5000, false), svc(b + 2, "Default", "35", 100, 5000, false)));

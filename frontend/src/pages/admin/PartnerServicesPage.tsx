@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { catalogApi, opsApi, partnerApi, type ImportResult, type ServiceFilter } from '../../api/endpoints'
 import { Button, Card, Checkbox, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
 import { td, tdNum, th } from '../../components/table'
-import { formatUnitPrice, formatUnitWithThousand, formatVnd } from '../../lib/format'
+import { formatUnitPrice, formatVnd, per1000, unitFromPer1000 } from '../../lib/format'
 
 export function PartnerServicesPage() {
   const qc = useQueryClient()
@@ -15,6 +15,9 @@ export function PartnerServicesPage() {
   const [categoryId, setCategoryId] = useState('')
   const [allowDuplicate, setAllowDuplicate] = useState(false)
   const [result, setResult] = useState<ImportResult | null>(null)
+  // Giá bán / 1000 lượt admin gõ tay theo mã dịch vụ (chuỗi thô). Trống = dùng giá tính theo % lãi.
+  const [prices, setPrices] = useState<Record<string, string>>({})
+  const [priceError, setPriceError] = useState<string>()
 
   const list = useQuery({ queryKey: ['admin', 'partner-services', filter], queryFn: () => partnerApi.services(filter) })
   const partnerCategories = useQuery({ queryKey: ['admin', 'partner-categories'], queryFn: partnerApi.categories })
@@ -25,13 +28,31 @@ export function PartnerServicesPage() {
 
   const refresh = useMutation({ mutationFn: partnerApi.refresh, onSettled: () => qc.invalidateQueries({ queryKey: ['admin'] }) })
   const doImport = useMutation({
-    mutationFn: () => partnerApi.importServices([...selected], Number(categoryId), margin, allowDuplicate),
+    mutationFn: (unitPrices: Record<string, string>) => partnerApi.importServices([...selected], Number(categoryId), margin, allowDuplicate, unitPrices),
     onSuccess: (r) => {
       setResult(r)
+      setPrices((p) => Object.fromEntries(Object.entries(p).filter(([id]) => !r.imported.some((i) => i.serviceId === id))))
       setSelected(new Set())
       qc.invalidateQueries({ queryKey: ['admin'] })
     },
   })
+
+  // Giá sửa tay của các dịch vụ đang chọn; báo lỗi nếu có ô gõ sai thay vì âm thầm dùng giá theo % lãi.
+  const startImport = () => {
+    const unitPrices: Record<string, string> = {}
+    for (const id of selected) {
+      const raw = prices[id]?.trim()
+      if (!raw) continue
+      const unit = unitFromPer1000(raw)
+      if (!unit) {
+        setPriceError(`Giá bán của dịch vụ ${id} không hợp lệ: nhập số tiền cho 1000 lượt, tối đa 1 số lẻ (VD 1.300 hoặc 52,5)`)
+        return
+      }
+      unitPrices[id] = unit
+    }
+    setPriceError(undefined)
+    doImport.mutate(unitPrices)
+  }
 
   const set = (patch: Partial<ServiceFilter>) => setFilter((f) => ({ ...f, ...patch, page: 0 }))
   const search = (e: FormEvent) => {
@@ -107,13 +128,20 @@ export function PartnerServicesPage() {
               </option>
             ))}
           </Select>
-          <p className="pb-2 text-sm text-stone-600">Lãi {margin}% · giá làm tròn lên 0,01đ</p>
+          <p className="pb-2 text-sm text-stone-600">
+            Giá bán: theo ô "Giá bán / 1000" nếu bạn đã sửa, còn lại lãi {margin}% (làm tròn lên 0,01đ mỗi lượt)
+          </p>
           <Checkbox label="Cho nhập lại dịch vụ đã nhập" checked={allowDuplicate} onChange={setAllowDuplicate} />
-          <Button disabled={selected.size === 0 || !categoryId || doImport.isPending} onClick={() => doImport.mutate()}>
+          <Button disabled={selected.size === 0 || !categoryId || doImport.isPending} onClick={startImport}>
             {doImport.isPending ? 'Đang nhập…' : 'Nhập thành sản phẩm'}
           </Button>
         </div>
         <p className="mt-2 text-sm text-stone-500">Sản phẩm mới nhập ở trạng thái ẩn, chưa bán cho tới khi bạn rà và bật ở trang Sản phẩm &amp; gói.</p>
+        {priceError ? (
+          <p className="mt-2 text-sm text-red-700" role="alert">
+            {priceError}
+          </p>
+        ) : null}
         <ErrorNote error={doImport.error} />
         {result ? (
           <div className="mt-3 text-sm" data-testid="import-result">
@@ -148,9 +176,9 @@ export function PartnerServicesPage() {
                     <th className={th}>Mã</th>
                     <th className={th}>Tên</th>
                     <th className={th}>Loại</th>
-                    <th className={`${th} text-right`}>Rate / 1000</th>
-                    <th className={`${th} text-right`}>Giá vốn / đơn vị</th>
-                    <th className={`${th} text-right`}>Giá bán dự kiến</th>
+                    <th className={`${th} text-right`}>Giá gốc smm17 / 1000</th>
+                    <th className={`${th} text-right`}>Giá bán / 1000</th>
+                    <th className={`${th} text-right`}>Lãi</th>
                     <th className={`${th} text-right`}>Min–max</th>
                     <th className={th}>Tình trạng</th>
                   </tr>
@@ -179,9 +207,25 @@ export function PartnerServicesPage() {
                           {s.type}
                           {!s.sellable ? <p className="text-xs">Không bán được</p> : null}
                         </td>
-                        <td className={tdNum}>{formatVnd(s.rate)}</td>
-                        <td className={tdNum}>{formatUnitPrice(s.costPerUnit)}</td>
-                        <td className={tdNum}>{formatUnitWithThousand(s.estimatedPrice)}</td>
+                        <td className={tdNum}>
+                          <span className="money">{formatVnd(s.rate)}</span>
+                          <p className="money text-xs text-stone-500">{formatUnitPrice(s.costPerUnit)} / lượt</p>
+                        </td>
+                        <td className={`${td} text-right`}>
+                          <SellPriceInput
+                            serviceId={s.serviceId}
+                            estimatePer1000={per1000(s.estimatedPrice) ?? ''}
+                            value={prices[s.serviceId] ?? ''}
+                            disabled={disabled}
+                            onChange={(v) => {
+                              setPrices((p) => ({ ...p, [s.serviceId]: v }))
+                              if (v.trim() && !disabled) toggle(s.serviceId, true)
+                            }}
+                          />
+                        </td>
+                        <td className={tdNum}>
+                          <MarginCell cost={s.costPerUnit} sell={disabled ? null : prices[s.serviceId]?.trim() ? unitFromPer1000(prices[s.serviceId]) : s.estimatedPrice} edited={!!prices[s.serviceId]?.trim()} />
+                        </td>
                         <td className={tdNum}>
                           {s.min.toLocaleString('vi-VN')}–{s.max.toLocaleString('vi-VN')}
                         </td>
@@ -200,5 +244,54 @@ export function PartnerServicesPage() {
         ) : null}
       </Card>
     </>
+  )
+}
+
+/** Ô giá bán cho 1000 lượt: trống = giá theo % lãi (hiện làm gợi ý), gõ số = giá sửa tay. */
+function SellPriceInput({
+  serviceId,
+  estimatePer1000,
+  value,
+  disabled,
+  onChange,
+}: {
+  serviceId: string
+  estimatePer1000: string
+  value: string
+  disabled: boolean
+  onChange: (v: string) => void
+}) {
+  const invalid = value.trim() !== '' && unitFromPer1000(value) === null
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      <input
+        inputMode="decimal"
+        aria-label={`Giá bán cho 1000 lượt, dịch vụ ${serviceId}`}
+        data-testid={`sell-price-${serviceId}`}
+        disabled={disabled}
+        value={value}
+        placeholder={estimatePer1000 ? formatVnd(estimatePer1000).replace('đ', '') : ''}
+        onChange={(e) => onChange(e.target.value)}
+        className={`money h-9 w-28 rounded-lg border bg-white px-2.5 text-right text-sm transition-[border-color] focus:border-accent disabled:bg-stone-100 ${
+          invalid ? 'border-red-400' : value.trim() ? 'border-accent/60' : 'border-stone-200 hover:border-stone-300'
+        }`}
+      />
+      <span className="text-xs text-stone-500">{value.trim() ? (invalid ? 'Số không hợp lệ' : 'Giá sửa tay') : 'Theo % lãi'}</span>
+    </div>
+  )
+}
+
+/** % lãi = (giá bán − giá vốn) / giá vốn, chỉ để hiển thị (server tự kiểm khi nhập và khi bật bán). */
+function MarginCell({ cost, sell, edited }: { cost: string; sell: string | null; edited: boolean }) {
+  const c = Number(cost)
+  const v = sell === null ? NaN : Number(sell)
+  if (!Number.isFinite(v) || !(c > 0)) return <span className="text-stone-400">—</span>
+  const pct = ((v - c) / c) * 100
+  const tone = pct < 0 ? 'text-red-700' : pct === 0 ? 'text-amber-700' : 'text-emerald-700'
+  return (
+    <span className={`money ${tone} ${edited ? 'font-medium' : ''}`}>
+      {pct < 0 ? 'Lỗ ' : ''}
+      {pct.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%
+    </span>
   )
 }
