@@ -16,12 +16,15 @@ export function WalletPage() {
       <PageTitle>Ví</PageTitle>
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <div className="flex flex-col gap-4">
-          <Card>
-            <p className="text-sm text-stone-500">Số dư</p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums" data-testid="balance">
+          {/* Điểm nhấn: số dư như đầu một tờ biên lai — chữ số mono, đường kẻ chấm, hạn mức nạp. */}
+          <div className="rounded-xl bg-side p-6 text-white">
+            <p className="text-sm text-side-muted">Số dư ví</p>
+            <p className="money mt-3 text-[36px] font-medium leading-none" data-testid="balance">
               {balance.data ? formatVnd(balance.data.balance) : '…'}
             </p>
-          </Card>
+            <div className="mt-6 mb-3 border-t border-dashed border-side-active" />
+            <p className="text-xs text-side-muted">Tiền nạp được cộng vào ví sau khi quản trị viên đối chiếu chuyển khoản</p>
+          </div>
           <TopupForm info={info.data} onCreated={setCreated} />
           {created && info.data ? <TransferInstructions topup={created} info={info.data} /> : null}
         </div>
@@ -86,7 +89,7 @@ function TransferInstructions({ topup, info }: { topup: Topup; info: TopupInfo }
   return (
     <Card title="Thông tin chuyển khoản">
       {missingBank ? (
-        <p className="text-sm text-stone-600">Website chưa cập nhật tài khoản nhận tiền. Vui lòng liên hệ hỗ trợ.</p>
+        <p className="text-sm text-stone-600">Website chưa cập nhật tài khoản nhận tiền, vui lòng liên hệ hỗ trợ</p>
       ) : (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-stone-500">Ngân hàng</dt>
@@ -96,14 +99,14 @@ function TransferInstructions({ topup, info }: { topup: Topup; info: TopupInfo }
           <dt className="text-stone-500">Chủ tài khoản</dt>
           <dd>{info.accountName}</dd>
           <dt className="text-stone-500">Số tiền</dt>
-          <dd className="font-medium tabular-nums">{formatVnd(topup.amount)}</dd>
+          <dd className="money font-medium">{formatVnd(topup.amount)}</dd>
           <dt className="text-stone-500">Nội dung</dt>
-          <dd className="font-mono text-base font-semibold text-accent" data-testid="topup-code">
+          <dd className="money text-base font-medium text-accent" data-testid="topup-code">
             {topup.code}
           </dd>
         </dl>
       )}
-      <p className="mt-3 text-sm text-stone-500">Ghi đúng nội dung chuyển khoản. Tiền được cộng sau khi quản trị viên đối chiếu.</p>
+      <p className="mt-4 text-sm text-stone-500">Ghi đúng nội dung chuyển khoản. Tiền được cộng sau khi quản trị viên đối chiếu.</p>
     </Card>
   )
 }

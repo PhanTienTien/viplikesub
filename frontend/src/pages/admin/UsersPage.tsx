@@ -82,7 +82,7 @@ export function UsersPage() {
                 setPage(0)
                 setLocked(e.target.value as typeof locked)
               }}
-              className="h-10 rounded-md border border-stone-300 bg-white px-3 text-sm"
+              className="h-10 rounded-lg border border-stone-200 bg-white px-3 text-sm transition-[border-color] hover:border-stone-300 focus:border-accent"
             >
               <option value="">Tất cả</option>
               <option value="false">Đang hoạt động</option>

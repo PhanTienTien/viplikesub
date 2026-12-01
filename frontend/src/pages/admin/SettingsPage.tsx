@@ -8,7 +8,7 @@ export function SettingsPage() {
   const q = useQuery({ queryKey: ['admin', 'settings'], queryFn: opsApi.settings })
   return (
     <>
-      <PageTitle sub="Token Telegram và key đối tác chỉ nằm trong biến môi trường máy chủ, không sửa ở đây.">Cài đặt</PageTitle>
+      <PageTitle sub="Token Telegram và key đối tác chỉ nằm trong biến môi trường máy chủ, không sửa ở đây">Cài đặt</PageTitle>
       <ErrorNote error={q.error} />
       {q.data ? <SettingsForm initial={q.data.settings} telegramConfigured={q.data.telegramConfigured} /> : null}
     </>

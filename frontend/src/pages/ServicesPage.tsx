@@ -1,25 +1,64 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { shopApi, type CustomerOrder, type ShopPackage, type ShopProduct } from '../api/endpoints'
-import { Button, Card, Empty, ErrorNote, Field, Modal, PageTitle, Select, TextArea } from '../components/ui'
+import { MessageSquareText, ShieldCheck } from 'lucide-react'
+import { PlatformIcon } from '../components/PlatformIcon'
+import { Button, Empty, ErrorNote, Field, Modal, Money, PageTitle, Receipt, Select, TextArea } from '../components/ui'
 import { fieldError } from '../components/table'
-import { formatUnitWithThousand, formatVnd } from '../lib/format'
+import { formatUnitPrice, formatUnitWithThousand, formatVnd, per1000 } from '../lib/format'
 
 interface Picked {
   product: ShopProduct
   pkg: ShopPackage
 }
 
+const PRICE_HELP = 'Giá cho 1000 lượt, làm tròn để dễ so sánh. Tiền thật tính theo giá từng lượt × số lượng'
+
+/** Nút lọc nền tảng: icon thương hiệu + tên + số dịch vụ. */
+function PlatformChip({ label, platform, count, active, onClick }: { label: string; platform?: string; count: number; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex h-10 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-sm font-medium transition-[color,background-color,border-color] duration-150 ${
+        platform ? 'pl-1.5' : 'pl-3.5'
+      } ${active ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'}`}
+    >
+      {platform ? <PlatformIcon platform={platform} size={28} className="rounded-full" /> : null}
+      {label}
+      <span className={`text-xs tabular-nums ${active ? 'text-stone-300' : 'text-stone-500'}`}>{count}</span>
+    </button>
+  )
+}
+
 export function ServicesPage() {
   const services = useQuery({ queryKey: ['shop', 'services'], queryFn: shopApi.services })
-  const [platform, setPlatform] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Picked | null>(null)
 
+  // Lọc qua đường dẫn để thanh bên trái và trang này cùng một trạng thái: ?nen-tang=… hoặc ?san-pham=ID.
+  const [params, setParams] = useSearchParams()
+  const productId = params.get('san-pham')
+  const platform = params.get('nen-tang') ?? ''
+  const setPlatform = (v: string) => {
+    setCategoryId('')
+    setParams(v ? { 'nen-tang': v } : {})
+  }
+
   const data = useMemo(() => services.data ?? [], [services.data])
-  const platforms = useMemo(() => [...new Set(data.map((c) => c.platform))], [data])
+  const platforms = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const c of data) m.set(c.platform, (m.get(c.platform) ?? 0) + c.products.length)
+    return [...m.entries()]
+  }, [data])
+  const total = platforms.reduce((s, [, n]) => s + n, 0)
+  const focused = useMemo(
+    () => (productId ? data.flatMap((c) => c.products.map((p) => ({ c, p }))).find((x) => String(x.p.id) === productId) : undefined),
+    [data, productId],
+  )
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return data
@@ -28,76 +67,125 @@ export function ServicesPage() {
       .map((c) => ({
         ...c,
         products: c.products.filter(
-          (p) => !needle || p.name.toLowerCase().includes(needle) || p.packages.some((k) => k.name.toLowerCase().includes(needle)),
+          (p) =>
+            (!productId || String(p.id) === productId) &&
+            (!needle || p.name.toLowerCase().includes(needle) || p.packages.some((k) => k.name.toLowerCase().includes(needle))),
         ),
       }))
       .filter((c) => c.products.length > 0)
-  }, [data, platform, categoryId, q])
+  }, [data, platform, categoryId, q, productId])
 
   return (
     <>
-      <PageTitle>Dịch vụ</PageTitle>
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <Select label="Nền tảng" value={platform} onChange={(v) => { setPlatform(v); setCategoryId('') }}>
-          <option value="">Tất cả</option>
-          {platforms.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </Select>
+      <PageTitle sub="Chọn gói, dán link và số lượng. Tổng tiền hiện trước khi đặt">Dịch vụ</PageTitle>
+
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Lọc theo nền tảng">
+        <PlatformChip label="Tất cả" count={total} active={!platform && !productId} onClick={() => setPlatform('')} />
+        {platforms.map(([p, n]) => (
+          <PlatformChip key={p} label={p} platform={p} count={n} active={platform === p} onClick={() => setPlatform(platform === p ? '' : p)} />
+        ))}
+      </div>
+
+      <div className="mb-6 grid gap-3 rounded-xl border border-stone-200 bg-white p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Field label="Tìm dịch vụ" value={q} onChange={(e) => setQ(e.target.value)} placeholder="like, follow, view…" />
         <Select label="Danh mục" value={categoryId} onChange={setCategoryId}>
           <option value="">Tất cả</option>
           {data
             .filter((c) => !platform || c.platform === platform)
             .map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {c.platform} · {c.name}
               </option>
             ))}
         </Select>
-        <Field label="Tìm dịch vụ" value={q} onChange={(e) => setQ(e.target.value)} placeholder="like, follow, view…" />
       </div>
+
+      {focused ? (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-accent-soft px-4 py-2.5 text-sm">
+          <span className="text-stone-700">
+            Đang xem <span className="font-medium text-stone-900">{focused.p.name}</span> · {focused.c.platform}
+          </span>
+          <button type="button" className="font-medium text-accent hover:underline" onClick={() => setParams({})}>
+            Xem tất cả dịch vụ
+          </button>
+        </div>
+      ) : null}
 
       <ErrorNote error={services.error} />
       {services.data && visible.length === 0 ? <Empty>Không có dịch vụ phù hợp</Empty> : null}
 
-      <div className="flex flex-col gap-5">
-        {visible.map((c) => (
-          <section key={c.id}>
-            <h2 className="mb-2 text-sm font-semibold text-stone-600">
-              {c.platform} · {c.name}
-            </h2>
-            <div className="flex flex-col gap-3">
-              {c.products.map((p) => (
-                <Card key={p.id}>
-                  <p className="font-medium">{p.name}</p>
-                  {p.description ? <p className="mt-1 text-sm text-stone-600">{p.description}</p> : null}
-                  <ul className="mt-3 divide-y divide-stone-100">
-                    {p.packages.map((k) => (
-                      <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 py-2" data-testid={`shop-package-${k.id}`}>
-                        <div className="min-w-0">
-                          <p className="text-sm">{k.name}</p>
-                          <p className="text-xs text-stone-500 tabular-nums">
-                            Tối thiểu {k.minQty.toLocaleString('vi-VN')} · tối đa {k.maxQty.toLocaleString('vi-VN')}
-                            {k.refill ? ' · có bảo hành' : ''}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="text-sm font-medium tabular-nums">{formatUnitWithThousand(k.unitPrice)}</span>
-                          <Button size="sm" onClick={() => setPicked({ product: p, pkg: k })}>
-                            Đặt đơn
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+      {visible.length > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {/* Tiêu đề cột (từ md). Một khối markup cho mọi cỡ màn: dưới md mỗi hàng tự xuống dòng. */}
+          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_6rem_7rem_7rem] gap-4 border-b border-stone-200 px-5 py-3 text-xs font-medium text-stone-500 md:grid">
+            <span>Dịch vụ</span>
+            <span className="text-right" title={PRICE_HELP}>
+              Giá / 1000
+            </span>
+            <span className="text-right">Tối thiểu</span>
+            <span className="text-right">Tối đa</span>
+            <span />
+          </div>
+          {visible.map((c, i) => (
+            <section key={c.id} className="rise-in" style={{ '--i': i } as CSSProperties}>
+              <h2 className="flex items-center gap-2.5 border-b border-stone-200 bg-stone-100/70 px-5 py-2.5 text-sm font-medium text-stone-900">
+                <PlatformIcon platform={c.platform} size={22} />
+                {c.platform}
+                <span className="text-stone-300">/</span>
+                <span className="text-stone-600">{c.name}</span>
+              </h2>
+              <ul className="divide-y divide-stone-200/70">
+                {c.products.flatMap((p) =>
+                  p.packages.map((k) => (
+                    <li
+                      key={k.id}
+                      data-testid={`shop-package-${k.id}`}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors hover:bg-stone-50 md:grid-cols-[minmax(0,1fr)_10rem_6rem_7rem_7rem]"
+                    >
+                      <div className="col-span-2 min-w-0 md:col-span-1">
+                        <p className="text-[15px] text-stone-900">{k.name}</p>
+                        {p.name !== k.name ? <p className="mt-0.5 text-xs text-stone-500">{p.name}</p> : null}
+                        {p.description ? <p className="mt-0.5 text-xs text-stone-500">{p.description}</p> : null}
+                        {k.refill || k.customComments ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {k.refill ? (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800 ring-1 ring-emerald-200 ring-inset">
+                                <ShieldCheck size={12} strokeWidth={1.75} aria-hidden />
+                                Có bảo hành
+                              </span>
+                            ) : null}
+                            {k.customComments ? (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-xs text-sky-800 ring-1 ring-sky-200 ring-inset">
+                                <MessageSquareText size={12} strokeWidth={1.75} aria-hidden />
+                                Bình luận theo yêu cầu
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="md:text-right">
+                        <span className="money text-base font-medium text-accent">{formatVnd(per1000(k.unitPrice))}</span>
+                        <span className="text-xs text-stone-500 md:hidden"> / 1000 lượt</span>
+                        <span className="money block text-xs text-stone-500">{formatUnitPrice(k.unitPrice)} / lượt</span>
+                      </div>
+                      <span className="hidden text-right text-sm text-stone-700 tabular-nums md:block">{k.minQty.toLocaleString('vi-VN')}</span>
+                      <span className="hidden text-right text-sm text-stone-700 tabular-nums md:block">{k.maxQty.toLocaleString('vi-VN')}</span>
+                      <div className="row-span-1 flex flex-col items-end gap-1 md:block md:text-right">
+                        <Button size="sm" onClick={() => setPicked({ product: p, pkg: k })}>
+                          Đặt đơn
+                        </Button>
+                        <span className="text-xs text-stone-500 tabular-nums md:hidden">
+                          {k.minQty.toLocaleString('vi-VN')} – {k.maxQty.toLocaleString('vi-VN')}
+                        </span>
+                      </div>
+                    </li>
+                  )),
+                )}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : null}
 
       <Modal open={picked !== null} title="Đặt đơn" onClose={() => setPicked(null)}>
         {picked ? <OrderForm picked={picked} onClose={() => setPicked(null)} /> : null}
@@ -161,7 +249,7 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
           <Button variant="secondary" onClick={onClose}>
             Đặt tiếp
           </Button>
-          <Link to="/don-hang" className="inline-flex h-10 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+          <Link to="/don-hang" className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
             Xem đơn hàng
           </Link>
         </div>
@@ -176,7 +264,7 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
       <div className="text-sm">
         <p className="font-medium">{product.name}</p>
         <p className="text-stone-600">
-          {pkg.name} · <span className="tabular-nums">{formatUnitWithThousand(pkg.unitPrice)}</span>
+          {pkg.name} · <Money>{formatUnitWithThousand(pkg.unitPrice)}</Money>
         </p>
       </div>
       <Field label="Link" placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} error={fieldError(err, 'link')} required />
@@ -202,12 +290,15 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
         />
       )}
       <Field label="Ghi chú (chỉ bạn thấy)" value={note} onChange={(e) => setNote(e.target.value)} error={fieldError(err, 'note')} />
-      <div className="flex items-center justify-between rounded-md bg-stone-100 px-3 py-2 text-sm">
-        <span>Tạm tính</span>
-        <span className="font-semibold tabular-nums" data-testid="quote-total">
-          {qtyValid && quote.data && quote.data.quantity === qty && (!cc || debouncedComments === lines.join('\n')) ? formatVnd(quote.data.total) : '—'}
-        </span>
-      </div>
+      <Receipt
+        lines={[
+          { label: 'Đơn giá', value: `${formatUnitPrice(pkg.unitPrice)} / lượt` },
+          { label: cc ? 'Số bình luận' : 'Số lượng', value: qtyValid ? qty.toLocaleString('vi-VN') : '—' },
+        ]}
+        totalLabel="Tạm tính"
+        totalTestId="quote-total"
+        total={qtyValid && quote.data && quote.data.quantity === qty && (!cc || debouncedComments === lines.join('\n')) ? formatVnd(quote.data.total) : '—'}
+      />
       {err && !hasField ? <ErrorNote error={err} /> : null}
       {fieldError(err, 'packageId') ? <ErrorNote error={err} /> : null}
       <div className="flex justify-end gap-2">
