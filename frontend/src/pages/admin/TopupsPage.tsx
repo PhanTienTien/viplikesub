@@ -46,7 +46,7 @@ export function TopupsPage() {
 
   return (
     <>
-      <PageTitle sub="Đối chiếu sao kê ngân hàng theo mã nạp trước khi duyệt.">Nạp tiền</PageTitle>
+      <PageTitle sub="Đối chiếu sao kê ngân hàng theo mã nạp trước khi duyệt">Nạp tiền</PageTitle>
       <Card>
         <form onSubmit={search} className="mb-4 flex flex-wrap items-end gap-3">
           <Field label="Tìm mã nạp / tên đăng nhập" value={qInput} onChange={(e) => setQInput(e.target.value)} className="w-64" />
@@ -61,7 +61,7 @@ export function TopupsPage() {
                 setPage(0)
                 setStatus(e.target.value as TopupStatus | '')
               }}
-              className="h-10 rounded-md border border-stone-300 bg-white px-3 text-sm"
+              className="h-10 rounded-lg border border-stone-200 bg-white px-3 text-sm transition-[border-color] hover:border-stone-300 focus:border-accent"
             >
               <option value="">Tất cả</option>
               <option value="PENDING">Chờ duyệt</option>

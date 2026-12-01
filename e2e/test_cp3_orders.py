@@ -72,7 +72,8 @@ def credit(admin: Page, username: str, amount: str) -> None:
 def place_order(customer: Page, base_url: str, link: str, quantity: str) -> None:
     customer.goto(f"{base_url}/dich-vu")
     pkg = customer.locator("[data-testid^=shop-package-]", has_text="View TikTok nhanh").first
-    expect(pkg).to_contain_text("0,05đ · ≈ 50đ / 1000")
+    expect(pkg).to_contain_text("50đ")  # giá / 1000 lượt
+    expect(pkg).to_contain_text("0,05đ / lượt")
     pkg.get_by_role("button", name="Đặt đơn").click()
     dialog = customer.get_by_role("dialog")
     dialog.get_by_label("Link").fill(link)

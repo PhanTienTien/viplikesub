@@ -23,7 +23,7 @@ export function CategoriesPage() {
 
   return (
     <>
-      <PageTitle sub="Danh mục hiển thị cho khách, nhóm theo nền tảng.">Danh mục</PageTitle>
+      <PageTitle sub="Danh mục hiển thị cho khách, nhóm theo nền tảng">Danh mục</PageTitle>
       <Card title="Danh sách" actions={<Button size="sm" onClick={() => setEditing('new')}>Thêm danh mục</Button>}>
         <ErrorNote error={list.error} />
         {list.data && list.data.length === 0 ? <Empty>Chưa có danh mục</Empty> : null}

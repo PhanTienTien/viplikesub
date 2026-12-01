@@ -64,6 +64,24 @@ export function per1000(value: string | null | undefined): string | null {
   return `${neg ? '-' : ''}${newInt}${rest ? `.${rest}` : ''}`
 }
 
+/**
+ * Giá admin gõ theo 1000 lượt ("1.300", "50", "52,5") -> giá MỖI LƯỢT gửi server ("1.3", "0.05", "0.0525").
+ * Dịch dấu thập phân trên chuỗi; tối đa 1 số lẻ để giá mỗi lượt không quá 4 số lẻ. Không hợp lệ / ≤ 0 -> null.
+ */
+export function unitFromPer1000(input: string): string | null {
+  const v = parseVndAmount(input)
+  if (v === null) return null
+  const [int, frac = ''] = v.split('.')
+  if (frac.length > 1) return null
+  const digits = (int + frac).replace(/^0+/, '')
+  if (!digits) return null
+  const shift = 3 + frac.length
+  const padded = digits.padStart(shift + 1, '0')
+  const whole = padded.slice(0, padded.length - shift).replace(/^0+(?=\d)/, '')
+  const dec = padded.slice(padded.length - shift).replace(/0+$/, '')
+  return dec ? `${whole}.${dec}` : whole
+}
+
 /** "0,05đ · ≈ 50đ / 1000" */
 export function formatUnitWithThousand(value: string | null | undefined): string {
   const k = per1000(value)

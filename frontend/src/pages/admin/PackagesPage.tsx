@@ -177,7 +177,7 @@ function PackageForm({ p, onDone }: { p: AdminPackage; onDone: () => void }) {
         {p.partnerMax?.toLocaleString('vi-VN')}
       </p>
       <fieldset className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold">Gói</legend>
+        <legend className="mb-2 text-sm font-medium">Gói</legend>
         <Field label="Tên gói" value={name} onChange={(e) => setName(e.target.value)} error={fieldError(err, 'name')} required className="sm:col-span-2" />
         <Field label="Giá chung / đơn vị (đ)" inputMode="decimal" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} error={fieldError(err, 'unitPrice')} hint={formatUnitWithThousand(unitPrice.replace(',', '.'))} required />
         <Field label="Thứ tự" type="number" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
@@ -185,13 +185,13 @@ function PackageForm({ p, onDone }: { p: AdminPackage; onDone: () => void }) {
         <Field label="Số lượng tối đa" type="number" value={maxQty} onChange={(e) => setMaxQty(e.target.value)} error={fieldError(err, 'maxQty')} required />
       </fieldset>
       <fieldset className="grid gap-3 sm:grid-cols-3">
-        <legend className="mb-2 text-sm font-semibold">Giá theo cấp (để trống = giá chung)</legend>
+        <legend className="mb-2 text-sm font-medium">Giá theo cấp (để trống = giá chung)</legend>
         {TIERS.map((t) => (
           <Field key={t} label={tierLabel[t]} inputMode="decimal" value={tiers[t] ?? ''} onChange={(e) => setTiers({ ...tiers, [t]: e.target.value })} error={fieldError(err, `tierPrices.${t}`)} />
         ))}
       </fieldset>
       <fieldset className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold">Sản phẩm</legend>
+        <legend className="mb-2 text-sm font-medium">Sản phẩm</legend>
         <Field label="Tên sản phẩm" value={productName} onChange={(e) => setProductName(e.target.value)} required />
         <Select label="Danh mục" value={categoryId} onChange={setCategoryId}>
           {categories.data?.map((c) => (

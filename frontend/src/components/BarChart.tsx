@@ -27,7 +27,23 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
  * Biểu đồ cột 1 chuỗi (không cần chú thích: tiêu đề đã gọi tên chuỗi). Cột mảnh, đầu bo 4px neo ở trục, khe ≥2px,
  * lưới mờ, tooltip khi rê chuột / chạm (vùng bắt rộng bằng cả cột ngày), kèm bảng số liệu để đọc không cần màu.
  */
-export function BarChart({ title, data, height = 180, integer = false }: { title: string; data: BarDatum[]; height?: number; integer?: boolean }) {
+/** Cột trung tính khi có cột được nhấn (đạt tương phản ≥ 3:1 trên nền trắng, đã kiểm bằng validate_palette). */
+const NEUTRAL_BAR = '#8b8b93'
+
+export function BarChart({
+  title,
+  data,
+  height = 180,
+  integer = false,
+  highlight,
+}: {
+  title: string
+  data: BarDatum[]
+  height?: number
+  integer?: boolean
+  /** Chỉ số cột mang màu nhấn (VD hôm nay); các cột khác trung tính. Bỏ trống = mọi cột màu nhấn. */
+  highlight?: number
+}) {
   const id = useId()
   const [boxRef, measured] = useWidth<HTMLDivElement>()
   const [active, setActive] = useState<number | null>(null)
@@ -76,7 +92,7 @@ export function BarChart({ title, data, height = 180, integer = false }: { title
                 {h > 0 ? (
                   <path
                     d={`M${x0},${y(0)} V${yTop + r} Q${x0},${yTop} ${x0 + r},${yTop} H${x0 + barW - r} Q${x0 + barW},${yTop} ${x0 + barW},${yTop + r} V${y(0)} Z`}
-                    fill="var(--color-chart)"
+                    fill={highlight === undefined || highlight === i ? 'var(--color-chart)' : NEUTRAL_BAR}
                     opacity={active === null || active === i ? 1 : 0.45}
                   />
                 ) : null}

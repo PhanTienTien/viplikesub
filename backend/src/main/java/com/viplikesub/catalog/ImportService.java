@@ -60,9 +60,29 @@ public class ImportService {
 	public record Result(List<Imported> imported, List<Skipped> skipped) {
 	}
 
+	/** Số lẻ tối đa của giá đơn vị (cột DECIMAL(18,4)). */
+	static final int MAX_UNIT_SCALE = 4;
+
+	/** Gọi nội bộ sang bản 6 tham số không qua proxy, nên chính hàm này phải mở transaction. */
 	@Transactional
 	public Result importServices(Long adminId, List<String> serviceIds, Long categoryId, BigDecimal marginPercent,
 			boolean allowDuplicate) {
+		return importServices(adminId, serviceIds, categoryId, marginPercent, allowDuplicate, Map.of());
+	}
+
+	/**
+	 * @param unitPrices giá bán đơn vị admin sửa tay theo mã dịch vụ (tuỳ chọn). Dịch vụ không có trong map dùng giá
+	 *                   tính theo % lãi. Giá sửa tay phải &gt; 0, tối đa 4 số lẻ, không thấp hơn giá vốn.
+	 */
+	@Transactional
+	public Result importServices(Long adminId, List<String> serviceIds, Long categoryId, BigDecimal marginPercent,
+			boolean allowDuplicate, Map<String, BigDecimal> unitPrices) {
+		Map<String, BigDecimal> manual = unitPrices == null ? Map.of() : unitPrices;
+		for (BigDecimal v : manual.values()) {
+			if (v == null || v.signum() <= 0 || v.stripTrailingZeros().scale() > MAX_UNIT_SCALE) {
+				throw ApiException.field("unitPrices", "Giá bán phải lớn hơn 0 và tối đa 4 số lẻ mỗi lượt");
+			}
+		}
 		if (serviceIds == null || serviceIds.isEmpty()) {
 			throw ApiException.field("serviceIds", "Chọn ít nhất một dịch vụ");
 		}
@@ -82,8 +102,10 @@ public class ImportService {
 
 		List<Imported> imported = new ArrayList<>();
 		List<Skipped> skipped = new ArrayList<>();
+		List<String> manualLog = new ArrayList<>();
 		for (String id : ids) {
 			PartnerService s = found.get(id);
+			BigDecimal manualPrice = manual.get(id);
 			if (s == null) {
 				skipped.add(new Skipped(id, "Không có trong bản chụp danh mục"));
 			} else if (!s.isPresent()) {
@@ -92,9 +114,18 @@ public class ImportService {
 				skipped.add(new Skipped(id, "Loại \"" + s.getType() + "\" không được phép bán"));
 			} else if (!allowDuplicate && packages.existsByPartnerServiceId(id)) {
 				skipped.add(new Skipped(id, "Đã nhập trước đó"));
+			} else if (manualPrice != null && manualPrice.compareTo(Pricing.costPerUnit(s.getRate())) < 0) {
+				skipped.add(new Skipped(id, "Giá bán thấp hơn giá vốn"));
 			} else {
 				Product product = products.save(new Product(category.getId(), s.getName(), null, Times.now()));
-				BigDecimal price = Pricing.sellUnitPrice(s.getRate(), margin);
+				BigDecimal price = manualPrice != null ? manualPrice.stripTrailingZeros()
+						: Pricing.sellUnitPrice(s.getRate(), margin);
+				if (price.scale() < 0) {
+					price = price.setScale(0);
+				}
+				if (manualPrice != null) {
+					manualLog.add(id + ":" + price.toPlainString());
+				}
 				ServicePackage p = packages.save(new ServicePackage(product.getId(), s.getName(), s.getServiceId(),
 						s.getType(), price, s.getMinQty(), s.getMaxQty(), s.isRefill(), Times.now()));
 				imported.add(new Imported(id, product.getId(), p.getId(), price.toPlainString()));
@@ -103,7 +134,8 @@ public class ImportService {
 		if (!imported.isEmpty()) {
 			audit.record(adminId, "CATALOG_IMPORT", "category", category.getId(), null,
 					"margin=" + margin.toPlainString() + ";services="
-							+ imported.stream().map(Imported::serviceId).collect(Collectors.joining(",")));
+							+ imported.stream().map(Imported::serviceId).collect(Collectors.joining(","))
+							+ (manualLog.isEmpty() ? "" : ";manualPrices=" + String.join(",", manualLog)));
 		}
 		return new Result(imported, skipped);
 	}

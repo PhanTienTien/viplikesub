@@ -48,7 +48,8 @@ def test_dashboard_settings_and_telegram(browser: Browser, stack) -> None:
     expect(admin).to_have_url(re.compile(r"/admin/tong-quan$"))
     expect(admin.get_by_test_id("tile-orders")).to_contain_text(re.compile(r"Đơn hôm nay[1-9]"))
     expect(admin.get_by_test_id("tile-revenue")).to_contain_text("đ")
-    expect(admin.get_by_role("img", name="Số đơn mỗi ngày")).to_be_visible()
+    expect(admin.get_by_role("img", name="Doanh thu mỗi ngày (đ)")).to_be_visible()
+    expect(admin.get_by_test_id("orders-by-day")).to_be_visible()
 
     # 3. Ngưỡng dừng cao hơn số dư đối tác → khách đặt đơn bị "Dịch vụ đang bảo trì"; cảnh báo số dư đi Telegram.
     fill_settings(admin, **{"Ngưỡng cảnh báo (đ)": "9000000", "Ngưỡng dừng nhận đơn (đ)": "5000000"})
