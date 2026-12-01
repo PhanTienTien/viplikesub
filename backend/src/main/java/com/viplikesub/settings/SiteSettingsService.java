@@ -26,6 +26,10 @@ public class SiteSettingsService {
 	public static final String WARN = "balance.warn_threshold";
 	public static final String STOP = "balance.stop_threshold";
 	public static final String MAX_AGE = "balance.max_age_minutes";
+	public static final String FAVORITE_AMOUNT_PER_SLOT = "favorites.amount_per_slot";
+	public static final String FAVORITE_FREE_SLOTS = "favorites.free_slots";
+	/** Trần tuyệt đối số gói yêu thích, bất kể số dư. */
+	public static final int FAVORITE_HARD_CAP = 500;
 
 	private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 	private static final Pattern PHONE = Pattern.compile("^[0-9+ .()-]{6,20}$");
@@ -44,7 +48,18 @@ public class SiteSettingsService {
 
 	public record AdminSettings(String siteName, String contactPhone, String contactZalo, String contactEmail,
 			String supportUrl, BigDecimal balanceWarnThreshold, BigDecimal balanceStopThreshold,
-			int balanceMaxAgeMinutes, BigDecimal topupMin, BigDecimal topupMax, BigDecimal defaultMarginPercent) {
+			int balanceMaxAgeMinutes, BigDecimal topupMin, BigDecimal topupMax, BigDecimal defaultMarginPercent,
+			BigDecimal favoriteAmountPerSlot, int favoriteFreeSlots) {
+	}
+
+	/** Cách tính giới hạn yêu thích: free + làm_tròn_xuống(số dư / amountPerSlot), tối đa {@link #FAVORITE_HARD_CAP}. */
+	public record FavoriteRule(BigDecimal amountPerSlot, int freeSlots) {
+	}
+
+	@Transactional(readOnly = true)
+	public FavoriteRule favoriteRule() {
+		return new FavoriteRule(settings.getDecimal(FAVORITE_AMOUNT_PER_SLOT),
+				settings.getDecimal(FAVORITE_FREE_SLOTS).intValue());
 	}
 
 	@Transactional(readOnly = true)
@@ -60,7 +75,8 @@ public class SiteSettingsService {
 				settings.get(CONTACT_EMAIL), settings.get(SUPPORT_URL), settings.getDecimal(WARN),
 				settings.getDecimal(STOP), settings.getDecimal(MAX_AGE).intValue(),
 				settings.getDecimal(SettingsService.TOPUP_MIN), settings.getDecimal(SettingsService.TOPUP_MAX),
-				settings.getDecimal(DEFAULT_MARGIN));
+				settings.getDecimal(DEFAULT_MARGIN), settings.getDecimal(FAVORITE_AMOUNT_PER_SLOT),
+				settings.getDecimal(FAVORITE_FREE_SLOTS).intValue());
 	}
 
 	@Transactional
@@ -113,6 +129,14 @@ public class SiteSettingsService {
 		if (margin == null || margin.signum() < 0 || margin.compareTo(new BigDecimal("500")) > 0) {
 			errors.put("defaultMarginPercent", "Lãi mặc định 0–500%");
 		}
+		BigDecimal perSlot = s.favoriteAmountPerSlot();
+		if (perSlot == null || perSlot.signum() <= 0 || perSlot.stripTrailingZeros().scale() > 0
+				|| perSlot.compareTo(new BigDecimal("1000000000")) > 0) {
+			errors.put("favoriteAmountPerSlot", "Số tiền mỗi gói yêu thích là số nguyên từ 1đ đến 1.000.000.000đ");
+		}
+		if (s.favoriteFreeSlots() < 0 || s.favoriteFreeSlots() > FAVORITE_HARD_CAP) {
+			errors.put("favoriteFreeSlots", "Số gói miễn phí từ 0 đến " + FAVORITE_HARD_CAP);
+		}
 		if (!errors.isEmpty()) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "validation", "Dữ liệu không hợp lệ", errors);
 		}
@@ -129,6 +153,8 @@ public class SiteSettingsService {
 		settings.set(SettingsService.TOPUP_MIN, min.stripTrailingZeros().toPlainString());
 		settings.set(SettingsService.TOPUP_MAX, max.stripTrailingZeros().toPlainString());
 		settings.set(DEFAULT_MARGIN, margin.stripTrailingZeros().toPlainString());
+		settings.set(FAVORITE_AMOUNT_PER_SLOT, perSlot.stripTrailingZeros().toPlainString());
+		settings.set(FAVORITE_FREE_SLOTS, String.valueOf(s.favoriteFreeSlots()));
 		AdminSettings after = get();
 		audit.record(adminId, "SETTINGS_SITE", "settings", "site", null, "before=" + before + ";after=" + after);
 		return after;

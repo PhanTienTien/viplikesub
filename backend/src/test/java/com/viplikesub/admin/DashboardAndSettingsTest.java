@@ -83,18 +83,21 @@ class DashboardAndSettingsTest extends OrderIntegrationTest {
 		original = site.get();
 		Long admin = adminId();
 		AdminSettings bad = new AdminSettings("", "abc", "z", "not-email", "ftp://x", d("-1"), d("10"), 2, d("0"),
-				d("-5"), d("501"));
+				d("-5"), d("501"), d("0"), 501);
 		assertThatThrownBy(() -> site.update(admin, bad)).isInstanceOfSatisfying(ApiException.class, e -> assertThat(
 				e.getFields()).containsKeys("siteName", "contactPhone", "contactEmail", "supportUrl", "balanceWarnThreshold",
-						"balanceMaxAgeMinutes", "topupMin", "topupMax", "defaultMarginPercent"));
+						"balanceMaxAgeMinutes", "topupMin", "topupMax", "defaultMarginPercent", "favoriteAmountPerSlot",
+						"favoriteFreeSlots"));
 		assertThatThrownBy(() -> site.update(admin, withThresholds(original, "1000", "2000")))
 				.isInstanceOfSatisfying(ApiException.class,
 						e -> assertThat(e.getFields()).containsKey("balanceStopThreshold"));
 
 		AdminSettings ok = new AdminSettings("Like Nhanh", "0901 234 567", "0901234567", "hotro@likenhanh.vn",
-				"https://zalo.me/0901234567", d("300000"), d("30000"), 45, d("20000"), d("10000000"), d("40"));
+				"https://zalo.me/0901234567", d("300000"), d("30000"), 45, d("20000"), d("10000000"), d("40"), d("100000"), 1);
 		site.update(admin, ok);
 		assertThat(site.get().siteName()).isEqualTo("Like Nhanh");
+		assertThat(site.favoriteRule().amountPerSlot()).isEqualByComparingTo("100000");
+		assertThat(site.favoriteRule().freeSlots()).isEqualTo(1);
 		assertThat(audit.findByTargetTypeAndTargetIdOrderByIdAsc("settings", "site")).isNotEmpty();
 
 		String pub = body(mvc.perform(get("/api/site")).andExpect(status().isOk())
@@ -124,7 +127,7 @@ class DashboardAndSettingsTest extends OrderIntegrationTest {
 		AdminSettings s = original;
 		site.update(adminId(), new AdminSettings(s.siteName(), s.contactPhone(), s.contactZalo(), s.contactEmail(),
 				s.supportUrl(), s.balanceWarnThreshold(), s.balanceStopThreshold(), s.balanceMaxAgeMinutes(), s.topupMin(),
-				s.topupMax(), d("100")));
+				s.topupMax(), d("100"), s.favoriteAmountPerSlot(), s.favoriteFreeSlots()));
 		int b = freshBase();
 		refreshWith(catalog(svc(b + 1, "Default", "35", 100, 1000, false)));
 		var res = importer.importServices(adminId(), java.util.List.of(String.valueOf(b + 1)), category().getId(), null,
@@ -135,6 +138,6 @@ class DashboardAndSettingsTest extends OrderIntegrationTest {
 	private static AdminSettings withThresholds(AdminSettings s, String warn, String stop) {
 		return new AdminSettings(s.siteName(), s.contactPhone(), s.contactZalo(), s.contactEmail(), s.supportUrl(),
 				new BigDecimal(warn), new BigDecimal(stop), s.balanceMaxAgeMinutes(), s.topupMin(), s.topupMax(),
-				s.defaultMarginPercent());
+				s.defaultMarginPercent(), s.favoriteAmountPerSlot(), s.favoriteFreeSlots());
 	}
 }
