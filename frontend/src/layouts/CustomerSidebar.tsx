@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, Plus } from 'lucide-react'
+import { ChevronDown, Plus, Star } from 'lucide-react'
 import { meApi, shopApi, type ShopCategory } from '../api/endpoints'
 import { PlatformIcon } from '../components/PlatformIcon'
+import { useFavorites } from '../lib/favorites'
 import { formatVnd } from '../lib/format'
 
 interface PlatformGroup {
@@ -34,7 +35,14 @@ export function CustomerSidebar() {
   const onServices = location.pathname === '/dich-vu'
   const activeProduct = onServices ? params.get('san-pham') : null
   const activePlatformParam = onServices ? params.get('nen-tang') : null
+  const favoritesActive = onServices && params.get('yeu-thich') === '1'
+  const favorites = useFavorites()
   const groups = useMemo(() => groupByPlatform(services.data ?? []), [services.data])
+  // Chỉ đếm gói yêu thích còn đang bán.
+  const favoriteCount = useMemo(
+    () => (services.data ?? []).reduce((s, c) => s + c.products.reduce((t, p) => t + p.packages.filter((k) => favorites.ids.has(k.id)).length, 0), 0),
+    [services.data, favorites.ids],
+  )
 
   // Nền tảng đang mở: theo sản phẩm / nền tảng đang xem, nếu không thì nền tảng đầu tiên.
   const activePlatform =
@@ -57,6 +65,22 @@ export function CustomerSidebar() {
           Nạp tiền
         </Link>
       </div>
+
+      <Link
+        to="/dich-vu?yeu-thich=1"
+        data-testid="sidebar-favorites"
+        className={`-mt-2 flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+          favoritesActive ? 'bg-side-active text-white' : 'text-side-text hover:bg-side-hover hover:text-white'
+        }`}
+      >
+        <span aria-hidden className="flex size-[22px] items-center justify-center rounded-md bg-amber-400/15 text-amber-400">
+          <Star size={14} strokeWidth={1.75} fill="currentColor" />
+        </span>
+        Yêu thích
+        <span className="ml-auto text-xs font-normal text-side-muted tabular-nums" title="Đã dùng / tối đa theo số dư ví">
+          {favorites.loaded ? `${favorites.ids.size}/${favorites.limit}` : favoriteCount}
+        </span>
+      </Link>
 
       <div>
         <div className="mb-2 flex items-baseline justify-between px-3">

@@ -92,8 +92,19 @@ export const authApi = {
     api<SessionResponse>('POST', '/api/me/password', { body: { currentPassword, newPassword } }),
 }
 
+/** Gói yêu thích + giới hạn theo số dư ví: freeSlots + làm_tròn_xuống(số dư / amountPerSlot). */
+export interface FavoritesView {
+  packageIds: number[]
+  limit: number
+  amountPerSlot: string
+  freeSlots: number
+}
+
 export const meApi = {
   profile: () => api<Profile>('GET', '/api/me'),
+  favorites: () => api<FavoritesView>('GET', '/api/me/favorites'),
+  addFavorite: (packageId: number) => api<void>('PUT', `/api/me/favorites/${packageId}`),
+  removeFavorite: (packageId: number) => api<void>('DELETE', `/api/me/favorites/${packageId}`),
   updateProfile: (email: string) => api<Profile>('PUT', '/api/me', { body: { email } }),
   balance: () => api<{ balance: Money }>('GET', '/api/me/wallet'),
   transactions: (page: number) => api<Page<WalletTx>>('GET', '/api/me/wallet/transactions', { query: { page, size: 20 } }),
@@ -467,6 +478,8 @@ export interface SiteSettings {
   topupMin: string
   topupMax: string
   defaultMarginPercent: string
+  favoriteAmountPerSlot: string
+  favoriteFreeSlots: number
 }
 
 export const siteApi = {

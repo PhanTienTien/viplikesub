@@ -59,7 +59,9 @@ public class AdminSettingsController {
 			@NotNull(message = "Nhập số phút") Integer balanceMaxAgeMinutes,
 			@NotNull(message = "Nhập mức nạp tối thiểu") BigDecimal topupMin,
 			@NotNull(message = "Nhập mức nạp tối đa") BigDecimal topupMax,
-			@NotNull(message = "Nhập % lãi mặc định") BigDecimal defaultMarginPercent) {
+			@NotNull(message = "Nhập % lãi mặc định") BigDecimal defaultMarginPercent,
+			@NotNull(message = "Nhập số tiền mỗi gói yêu thích") BigDecimal favoriteAmountPerSlot,
+			@NotNull(message = "Nhập số gói yêu thích miễn phí") Integer favoriteFreeSlots) {
 	}
 
 	@GetMapping
@@ -71,7 +73,8 @@ public class AdminSettingsController {
 	public SettingsResponse update(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody SettingsRequest r) {
 		AdminSettings s = site.update(me.id(), new AdminSettings(r.siteName(), r.contactPhone(), r.contactZalo(),
 				r.contactEmail(), r.supportUrl(), r.balanceWarnThreshold(), r.balanceStopThreshold(),
-				r.balanceMaxAgeMinutes(), r.topupMin(), r.topupMax(), r.defaultMarginPercent()));
+				r.balanceMaxAgeMinutes(), r.topupMin(), r.topupMax(), r.defaultMarginPercent(), r.favoriteAmountPerSlot(),
+				r.favoriteFreeSlots()));
 		return new SettingsResponse(s, telegram.configured());
 	}
 
