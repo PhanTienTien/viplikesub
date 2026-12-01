@@ -11,7 +11,7 @@ export function AlertsPage() {
   const list = useQuery({ queryKey: ['admin', 'alerts', page], queryFn: () => partnerApi.alerts(page), refetchInterval: 60_000 })
   return (
     <>
-      <PageTitle sub="Cảnh báo hệ thống. Gửi Telegram sẽ được bật ở bước sau.">Cảnh báo</PageTitle>
+      <PageTitle sub="Mức Cảnh báo và Nghiêm trọng được gửi Telegram khi máy chủ đã cấu hình bot">Cảnh báo</PageTitle>
       <Card>
         <ErrorNote error={list.error} />
         {list.data && list.data.items.length === 0 ? <Empty>Chưa có cảnh báo</Empty> : null}

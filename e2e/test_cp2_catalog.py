@@ -55,11 +55,18 @@ def test_catalog_import_activate_autostop(browser: Browser, stack) -> None:
     reload_catalog(page)
     expect(page.get_by_test_id("refresh-result")).to_contain_text("thành công, 3 dịch vụ")
     expect(page.get_by_label("Chọn dịch vụ 7003")).to_be_disabled()
-    expect(page.get_by_test_id("service-row-7001")).to_contain_text("0,05đ · ≈ 50đ / 1000")
+    # Giá gốc smm17 (rate / 1000 + giá mỗi lượt), giá bán theo % lãi làm gợi ý, % lãi.
+    svc_row = page.get_by_test_id("service-row-7001")
+    expect(svc_row).to_contain_text("35đ")
+    expect(svc_row).to_contain_text("0,035đ / lượt")
+    expect(svc_row.get_by_test_id("sell-price-7001")).to_have_attribute("placeholder", "50")
+    expect(svc_row).to_contain_text("42,9%")
 
-    # Nhập 2 dịch vụ.
+    # Nhập 2 dịch vụ: 7001 theo % lãi, 7002 sửa tay giá bán 1.500đ / 1000 (gõ giá thì tự tick chọn).
     page.get_by_label("Chọn dịch vụ 7001").check()
-    page.get_by_label("Chọn dịch vụ 7002").check()
+    page.get_by_test_id("sell-price-7002").fill("1.500")
+    expect(page.get_by_label("Chọn dịch vụ 7002")).to_be_checked()
+    expect(page.get_by_test_id("service-row-7002")).to_contain_text("Giá sửa tay")
     page.get_by_label("Vào danh mục web").select_option(label="Facebook · Like bài viết")
     page.get_by_role("button", name="Nhập thành sản phẩm").click()
     expect(page.get_by_test_id("import-result")).to_contain_text("Đã nhập 2, bỏ qua 0")
@@ -69,7 +76,7 @@ def test_catalog_import_activate_autostop(browser: Browser, stack) -> None:
     row = page.get_by_test_id("package-row-7001")
     expect(row).to_contain_text("Đang ẩn")
     expect(row.get_by_test_id("unit-price")).to_contain_text("0,05đ · ≈ 50đ / 1000")
-    expect(page.get_by_test_id("package-row-7002").get_by_test_id("unit-price")).to_contain_text("1,30đ")
+    expect(page.get_by_test_id("package-row-7002").get_by_test_id("unit-price")).to_contain_text("1,50đ")
     row.get_by_role("button", name="Bật bán").click()
     expect(row).to_contain_text("Đang bán")
 

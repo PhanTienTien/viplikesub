@@ -28,8 +28,8 @@ export function LoginPage() {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6">
-      <h1 className="text-lg font-semibold">Đăng nhập</h1>
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-6 md:p-8">
+      <h1 className="text-xl font-medium">Đăng nhập</h1>
       <Field label="Tên đăng nhập hoặc email" autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
       <Field label="Mật khẩu" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       <ErrorNote error={login.error} />
@@ -75,8 +75,8 @@ export function RegisterPage() {
 
   const err = register.error
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-6">
-      <h1 className="text-lg font-semibold">Tạo tài khoản</h1>
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-6 md:p-8">
+      <h1 className="text-xl font-medium">Tạo tài khoản</h1>
       <Field
         label="Tên đăng nhập"
         autoComplete="username"

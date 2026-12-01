@@ -49,7 +49,7 @@ export function AdminOrdersPage() {
   const reviewMode = status === 'NEEDS_REVIEW'
   return (
     <>
-      <PageTitle sub={reviewMode ? 'Kiểm tra từng đơn trên trang đối tác trước khi xử lý. Mọi thao tác cần lý do và được ghi lịch sử.' : 'Đơn đã gửi không huỷ được và không đổi trạng thái tay được.'}>
+      <PageTitle sub={reviewMode ? 'Kiểm tra từng đơn trên trang đối tác trước khi xử lý. Mọi thao tác cần lý do và được ghi lịch sử.' : 'Đơn đã gửi không huỷ được và không đổi trạng thái tay được'}>
         {reviewMode ? 'Đơn cần kiểm tra' : 'Đơn hàng'}
       </PageTitle>
       <Card>
