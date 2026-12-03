@@ -23,6 +23,8 @@ import com.viplikesub.catalog.ServicePackageRepository;
 import com.viplikesub.common.PageResponse;
 import com.viplikesub.common.Times;
 import com.viplikesub.partner.PartnerStatusService;
+import com.viplikesub.partner.fx.ExchangeRateService;
+import com.viplikesub.partner.fx.FxUpdateService;
 import com.viplikesub.partner.snapshot.CatalogRefreshService;
 import com.viplikesub.partner.snapshot.CatalogRun;
 import com.viplikesub.partner.snapshot.PartnerService;
@@ -42,9 +44,14 @@ public class AdminPartnerController {
 	private final PartnerServiceRepository services;
 	private final ServicePackageRepository packages;
 	private final ImportService importer;
+	private final ExchangeRateService rates;
+	private final FxUpdateService fx;
 
 	public AdminPartnerController(PartnerStatusService status, CatalogRefreshService refresh,
-			PartnerServiceRepository services, ServicePackageRepository packages, ImportService importer) {
+			PartnerServiceRepository services, ServicePackageRepository packages, ImportService importer,
+			ExchangeRateService rates, FxUpdateService fx) {
+		this.rates = rates;
+		this.fx = fx;
 		this.status = status;
 		this.refresh = refresh;
 		this.services = services;
@@ -92,6 +99,24 @@ public class AdminPartnerController {
 		return StatusResponse.of(status.check());
 	}
 
+	public record RateRequest(BigDecimal rate, String reason) {
+	}
+
+	@GetMapping("/exchange-rate")
+	public ExchangeRateService.View exchangeRate() {
+		return rates.view();
+	}
+
+	@PostMapping("/exchange-rate/refresh")
+	public ExchangeRateService.View refreshRate() {
+		return fx.refresh();
+	}
+
+	@PostMapping("/exchange-rate")
+	public ExchangeRateService.View setRate(@AuthenticationPrincipal AuthUser me, @RequestBody RateRequest r) {
+		return fx.setManually(me.id(), r.rate(), r.reason());
+	}
+
 	@PostMapping("/catalog/refresh")
 	public RunResponse refreshCatalog() {
 		CatalogRefreshService.Result r = refresh.refresh(CatalogRun.Trigger.MANUAL);
@@ -124,9 +149,10 @@ public class AdminPartnerController {
 				counts.put((String) row[0], ((Number) row[1]).longValue());
 			}
 		}
+		BigDecimal vndPer = rates.costFactor().orElse(null);
 		return PageResponse.of(result, s -> new ServiceRow(s.getServiceId(), s.getName(), s.getType(),
-				s.getCategory(), plain(s.getRate()), plain(Pricing.costPerUnit(s.getRate())),
-				Pricing.sellUnitPrice(s.getRate(), m).toPlainString(), s.getMinQty(), s.getMaxQty(), s.isRefill(),
+				s.getCategory(), plain(s.getRate()), vndPer == null ? null : plain(Pricing.costPerUnit(s.getRate(), vndPer)),
+				vndPer == null ? null : Pricing.sellUnitPrice(s.getRate(), vndPer, m).toPlainString(), s.getMinQty(), s.getMaxQty(), s.isRefill(),
 				s.isPresent(), s.isSellable(), counts.getOrDefault(s.getServiceId(), 0L),
 				Times.iso(s.getLastSeenAt())));
 	}

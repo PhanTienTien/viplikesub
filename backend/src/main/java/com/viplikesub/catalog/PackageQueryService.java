@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.viplikesub.common.ApiException;
+import com.viplikesub.partner.fx.ExchangeRateService;
 import com.viplikesub.partner.snapshot.PartnerService;
 import com.viplikesub.partner.snapshot.PartnerServiceRepository;
 import com.viplikesub.user.Tier;
@@ -27,9 +28,12 @@ public class PackageQueryService {
 	private final ProductRepository products;
 	private final WebCategoryRepository categories;
 	private final PartnerServiceRepository partnerServices;
+	private final ExchangeRateService rates;
 
 	public PackageQueryService(ServicePackageRepository packages, ProductRepository products,
-			WebCategoryRepository categories, PartnerServiceRepository partnerServices) {
+			WebCategoryRepository categories, PartnerServiceRepository partnerServices,
+			ExchangeRateService rates) {
+		this.rates = rates;
 		this.packages = packages;
 		this.products = products;
 		this.categories = categories;
@@ -63,10 +67,11 @@ public class PackageQueryService {
 				.collect(Collectors.toMap(WebCategory::getId, Function.identity()));
 		Map<String, PartnerService> svc = partnerServices.findAllById(serviceIds).stream()
 				.collect(Collectors.toMap(PartnerService::getServiceId, Function.identity()));
+		BigDecimal vndPer = rates.costFactor().orElse(null);
 		return page.map(p -> {
 			Product pr = prods.get(p.getProductId());
 			PartnerService s = svc.get(p.getPartnerServiceId());
-			BigDecimal cost = s == null ? null : Pricing.costPerUnit(s.getRate());
+			BigDecimal cost = s == null || vndPer == null ? null : Pricing.costPerUnit(s.getRate(), vndPer);
 			BigDecimal lowest = p.lowestPrice();
 			return new PackageView(p, pr, pr == null ? null : cats.get(pr.getCategoryId()), s, cost, lowest,
 					cost == null ? null : Pricing.marginPercent(lowest, cost), p.getTierPrices());

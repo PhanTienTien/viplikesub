@@ -74,6 +74,11 @@ class Stack:
     admin_username: str
     admin_password: str
     fake_url: str
+    container: str
+
+    def sql(self, statement: str) -> None:
+        subprocess.run(["docker", "exec", self.container, "mysql", "-ue2e", "-pe2e", "-h127.0.0.1", "viplikesub",
+                        "-e", statement], check=True, capture_output=True)
 
     def control(self, **data) -> None:
         """Lập trình server smm17 giả: services=[...], services_status=500, balance="...", add_status=500, statuses={...}."""
@@ -152,11 +157,15 @@ def stack():
         backend_log = open(LOGS / "backend.log", "w", encoding="utf-8")
         procs.append(subprocess.Popen(["java", "-jar", str(jar), "--spring.profiles.active=e2e",
                                        f"--partner.smm17.base-url={fake_url}/api/v2",
+                                       f"--partner.fx.base-url={fake_url}/__fx",
                                        "--orders.submit-interval=PT2S", "--orders.sync-interval=PT3S",
                                        f"--alert.telegram.base-url={fake_url}", "--alert.dispatch-interval=PT2S"],
                                       cwd=BACKEND, env=env,
                                       stdout=backend_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"http://127.0.0.1:{api_port}/api/me"), "backend")
+
+        # Các kịch bản cũ tính bằng VND; test_currency.py tự chuyển sang USD.
+        Stack("", "", "", "", container).sql("update settings set setting_value='VND' where setting_key='partner.currency'")
 
         # 5. Frontend (vite preview + proxy /api).
         web_env = {**os.environ, "VITE_API_TARGET": f"http://127.0.0.1:{api_port}"}
@@ -167,7 +176,7 @@ def stack():
             cwd=FRONTEND, env=web_env, stdout=web_log, stderr=subprocess.STDOUT))
         wait_for(lambda: http_up(f"http://127.0.0.1:{web_port}/"), "frontend")
 
-        yield Stack(f"http://127.0.0.1:{web_port}", ADMIN_USERNAME, ADMIN_PASSWORD, fake_url)
+        yield Stack(f"http://127.0.0.1:{web_port}", ADMIN_USERNAME, ADMIN_PASSWORD, fake_url, container)
     finally:
         for p in procs:
             p.terminate()
