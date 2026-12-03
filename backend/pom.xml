@@ -158,6 +158,7 @@
 							<targetClasses>
 								<param>com.viplikesub.wallet.*</param>
 								<param>com.viplikesub.catalog.Pricing</param>
+								<param>com.viplikesub.partner.fx.*</param>
 								<param>com.viplikesub.catalog.ImportService</param>
 								<param>com.viplikesub.catalog.PackageAdminService</param>
 								<param>com.viplikesub.partner.KeyMasker</param>

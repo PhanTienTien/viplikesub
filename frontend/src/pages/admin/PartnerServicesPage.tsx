@@ -20,6 +20,7 @@ export function PartnerServicesPage() {
   const [priceError, setPriceError] = useState<string>()
 
   const list = useQuery({ queryKey: ['admin', 'partner-services', filter], queryFn: () => partnerApi.services(filter) })
+  const fx = useQuery({ queryKey: ['admin', 'exchange-rate'], queryFn: partnerApi.exchangeRate })
   const partnerCategories = useQuery({ queryKey: ['admin', 'partner-categories'], queryFn: partnerApi.categories })
   const webCategories = useQuery({ queryKey: ['admin', 'categories'], queryFn: catalogApi.categories })
   const settings = useQuery({ queryKey: ['admin', 'settings'], queryFn: opsApi.settings })
@@ -70,7 +71,7 @@ export function PartnerServicesPage() {
 
   return (
     <>
-      <PageTitle sub="Bản chụp danh mục smm17 trong cơ sở dữ liệu. Giả định: rate = giá cho 1000 đơn vị (xác nhận bằng đơn thật trước khi bán chính thức).">
+      <PageTitle sub="Bản chụp danh mục smm17 trong cơ sở dữ liệu. Giả định: rate = giá theo tiền tệ đối tác cho 1000 đơn vị (xác nhận bằng đơn thật trước khi bán chính thức).">
         Dịch vụ smm17
       </PageTitle>
 
@@ -118,6 +119,11 @@ export function PartnerServicesPage() {
         <ErrorNote error={refresh.error} />
       </Card>
 
+      {fx.data?.currency === 'USD' && !fx.data.rate ? (
+        <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          Chưa có tỷ giá USD nên chưa tính được giá vốn. Vào trang Đối tác để cập nhật tỷ giá.
+        </p>
+      ) : null}
       <Card className="mb-4" title={`Nhập dịch vụ đã chọn (${selected.size})`}>
         <div className="flex flex-wrap items-end gap-3">
           <Select label="Vào danh mục web" value={categoryId} onChange={setCategoryId} className="w-64">
@@ -208,7 +214,7 @@ export function PartnerServicesPage() {
                           {!s.sellable ? <p className="text-xs">Không bán được</p> : null}
                         </td>
                         <td className={tdNum}>
-                          <span className="money">{formatVnd(s.rate)}</span>
+                          <span className="money">{fx.data?.currency === 'USD' ? `${s.rate.replace('.', ',')} USD` : formatVnd(s.rate)}</span>
                           <p className="money text-xs text-stone-500">{formatUnitPrice(s.costPerUnit)} / lượt</p>
                         </td>
                         <td className={`${td} text-right`}>
@@ -282,7 +288,7 @@ function SellPriceInput({
 }
 
 /** % lãi = (giá bán − giá vốn) / giá vốn, chỉ để hiển thị (server tự kiểm khi nhập và khi bật bán). */
-function MarginCell({ cost, sell, edited }: { cost: string; sell: string | null; edited: boolean }) {
+function MarginCell({ cost, sell, edited }: { cost: string | null; sell: string | null; edited: boolean }) {
   const c = Number(cost)
   const v = sell === null ? NaN : Number(sell)
   if (!Number.isFinite(v) || !(c > 0)) return <span className="text-stone-400">—</span>

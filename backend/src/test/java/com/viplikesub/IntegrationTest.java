@@ -53,8 +53,13 @@ public abstract class IntegrationTest {
 		registry.add("alert.telegram.chat-id", () -> FakeTelegram.CHAT);
 	}
 
+	@Autowired
+	protected com.viplikesub.settings.SettingsService testSettings;
+
 	@BeforeEach
 	void setUpMvc() {
+		// Bộ dữ liệu chung tính bằng VND; ExchangeRateTest tự đặt USD.
+		testSettings.set("partner.currency", "VND");
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 		FAKE.reset();
 		TELEGRAM.reset();

@@ -33,6 +33,11 @@ partner:
     refresh-interval: PT24H
   balance:
     check-interval: PT10M
+  fx:
+    # Giá bán USD của Vietcombank. Cố định. Chỉ profile test/e2e được trỏ sang server giả loopback.
+    base-url: https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx
+    refresh-interval: PT6H
+    timeout: 15s
 
 orders:
   submit-interval: PT10S

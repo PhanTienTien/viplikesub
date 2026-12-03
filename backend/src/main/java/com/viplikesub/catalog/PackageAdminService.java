@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.viplikesub.audit.AuditService;
 import com.viplikesub.common.ApiException;
+import com.viplikesub.partner.fx.ExchangeRateService;
 import com.viplikesub.partner.snapshot.PartnerService;
 import com.viplikesub.partner.snapshot.PartnerServiceRepository;
 import com.viplikesub.user.Tier;
@@ -22,9 +23,11 @@ public class PackageAdminService {
 	private final ServicePackageRepository packages;
 	private final PartnerServiceRepository partnerServices;
 	private final AuditService audit;
+	private final ExchangeRateService rates;
 
 	public PackageAdminService(ServicePackageRepository packages, PartnerServiceRepository partnerServices,
-			AuditService audit) {
+			AuditService audit, ExchangeRateService rates) {
+		this.rates = rates;
 		this.packages = packages;
 		this.partnerServices = partnerServices;
 		this.audit = audit;
@@ -61,7 +64,7 @@ public class PackageAdminService {
 		}
 		BigDecimal lowest = Pricing.lowest(u.unitPrice(), tiers.values());
 		if (p.getStatus() == PackageStatus.ACTIVE && s != null
-				&& lowest.compareTo(Pricing.costPerUnit(s.getRate())) <= 0) {
+				&& lowest.compareTo(Pricing.costPerUnit(s.getRate(), rates.requireCostFactor())) <= 0) {
 			throw ApiException.field("unitPrice", "Giá bán thấp nhất phải lớn hơn giá vốn khi gói đang bán");
 		}
 
@@ -86,7 +89,7 @@ public class PackageAdminService {
 		if (!s.isSellable()) {
 			throw ApiException.badRequest("partner_type", "Loại dịch vụ \"" + s.getType() + "\" không được phép bán");
 		}
-		BigDecimal cost = Pricing.costPerUnit(s.getRate());
+		BigDecimal cost = Pricing.costPerUnit(s.getRate(), rates.requireCostFactor());
 		if (p.lowestPrice().compareTo(cost) <= 0) {
 			throw ApiException.badRequest("no_margin", "Giá bán thấp nhất (" + p.lowestPrice().stripTrailingZeros()
 					.toPlainString() + "đ) phải lớn hơn giá vốn (" + cost.stripTrailingZeros().toPlainString() + "đ)");

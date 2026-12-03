@@ -13,6 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.viplikesub.alert.Alert;
@@ -26,6 +28,7 @@ import com.viplikesub.common.Times;
 import com.viplikesub.partner.PartnerException;
 import com.viplikesub.partner.PartnerProperties;
 import com.viplikesub.partner.Smm17Client;
+import com.viplikesub.partner.fx.ExchangeRateService;
 
 /**
  * Tải danh mục smm17 và lưu bản chụp. Lời gọi mạng chạy NGOÀI transaction; tải lỗi / rỗng → không thay đổi gì ngoài
@@ -47,10 +50,13 @@ public class CatalogRefreshService {
 	private final ServicePackageRepository packages;
 	private final AlertService alerts;
 	private final TransactionTemplate tx;
+	private final ExchangeRateService rates;
 	private final AtomicBoolean running = new AtomicBoolean(false);
 
 	public CatalogRefreshService(Smm17Client client, PartnerProperties props, PartnerServiceRepository services,
-			CatalogRunRepository runs, ServicePackageRepository packages, AlertService alerts, TransactionTemplate tx) {
+			CatalogRunRepository runs, ServicePackageRepository packages, AlertService alerts, TransactionTemplate tx,
+			ExchangeRateService rates) {
+		this.rates = rates;
 		this.client = client;
 		this.props = props;
 		this.services = services;
@@ -148,9 +154,18 @@ public class CatalogRefreshService {
 		return Result.of(run);
 	}
 
+	/** Kiểm lại giá vốn sau khi đổi tỷ giá (trong transaction của nơi gọi, không gọi mạng). */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public int recheckCosts() {
+		Map<String, PartnerService> all = new HashMap<>();
+		services.findAll().forEach(s -> all.put(s.getServiceId(), s));
+		return checkPackages(all, Map.of());
+	}
+
 	/** Tự ngừng bán gói không còn an toàn; cảnh báo khi giá vốn tăng / giới hạn đổi. Trả số gói bị ngừng. */
 	private int checkPackages(Map<String, PartnerService> all, Map<String, Before> before) {
 		int stopped = 0;
+		BigDecimal vndPer = rates.costFactor().orElse(null);
 		for (ServicePackage p : packages.findByStatusNot(PackageStatus.STOPPED)) {
 			PartnerService s = all.get(p.getPartnerServiceId());
 			String reason = null;
@@ -161,8 +176,8 @@ public class CatalogRefreshService {
 			} else if (!s.isSellable()) {
 				reason = REASON_TYPE;
 			} else {
-				cost = Pricing.costPerUnit(s.getRate());
-				if (cost.compareTo(lowest) > 0) {
+				cost = vndPer == null ? null : Pricing.costPerUnit(s.getRate(), vndPer);
+				if (cost != null && cost.compareTo(lowest) > 0) {
 					reason = REASON_COST + " (giá vốn " + plain(cost) + "đ > giá bán thấp nhất " + plain(lowest) + "đ)";
 				}
 			}
@@ -179,10 +194,10 @@ public class CatalogRefreshService {
 
 			Before b = before.get(s.getServiceId());
 			if (b != null && s.getRate().compareTo(b.rate()) > 0) {
-				alerts.raise(Alert.Level.WARN, "partner_price_up", label + ": giá vốn tăng từ " + plain(b.rate())
+				alerts.raise(Alert.Level.WARN, "partner_price_up", label + ": giá gốc đối tác tăng từ " + plain(b.rate())
 						+ " lên " + plain(s.getRate()) + " / 1000, vẫn còn lãi. Giá bán không tự đổi.");
 			}
-			if (cost.compareTo(lowest) == 0) {
+			if (cost != null && cost.compareTo(lowest) == 0) {
 				alerts.raise(Alert.Level.WARN, "package_no_margin", label + ": giá vốn bằng giá bán thấp nhất, hết lãi.");
 			}
 			if (b != null && (b.min() != s.getMinQty() || b.max() != s.getMaxQty())) {

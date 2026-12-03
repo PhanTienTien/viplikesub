@@ -20,6 +20,7 @@ class NoRealPartnerInTestsTest extends IntegrationTest {
 
 	// Ghép chuỗi để chính file này không bị quét trúng.
 	private static final String REAL_HOST = "smm17" + ".net";
+	private static final String REAL_FX = "vietcombank" + ".com";
 	private static final String REAL_TELEGRAM = "api.telegram" + ".org";
 
 	@Autowired
@@ -45,7 +46,7 @@ class NoRealPartnerInTestsTest extends IntegrationTest {
 			offenders = files.filter(Files::isRegularFile).filter(p -> {
 				try {
 					String s = Files.readString(p, StandardCharsets.UTF_8);
-					return s.contains(REAL_HOST) || s.contains(REAL_TELEGRAM);
+					return s.contains(REAL_HOST) || s.contains(REAL_TELEGRAM) || s.contains(REAL_FX);
 				} catch (IOException e) {
 					return false;
 				}
