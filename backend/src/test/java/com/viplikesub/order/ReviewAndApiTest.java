@@ -187,4 +187,55 @@ class ReviewAndApiTest extends OrderIntegrationTest {
 		assertThat(balance(r.customer())).isEqualByComparingTo("100000");
 		assertThat(FakeSmm17.KEY).isNotBlank();
 	}
+
+	private void assertSingleAudit(Order o, String action, Long admin, String reason, String payload) {
+		var logs = audit.findByTargetTypeAndTargetIdOrderByIdAsc("order", o.getId().toString());
+		assertThat(logs).hasSize(1);
+		assertThat(logs.getFirst().getAction()).isEqualTo(action);
+		assertThat(logs.getFirst().getActorId()).isEqualTo(admin);
+		assertThat(logs.getFirst().getReason()).isEqualTo(reason);
+		assertThat(logs.getFirst().getPayload()).isEqualTo(payload);
+	}
+
+	@Test
+	void refundClosesOrderAndIsAudited() throws Exception {
+		Ready r = ready("100000");
+		Order o = needsReview(r, link());
+		Long admin = adminId();
+		review.refund(admin, o.getId(), "  đối tác không có đơn ");
+		assertThat(order(o).getStatus()).isEqualTo(OrderStatus.REJECTED);
+		assertThat(submission(o).getState()).isEqualTo(SubmissionState.REJECTED);
+		assertThat(submission(o).getLastError()).isEqualTo("Admin hoàn tiền: đối tác không có đơn");
+		assertSingleAudit(o, "ORDER_REVIEW_REFUND", admin, "đối tác không có đơn", "amount=50.00");
+		// Lần 2 bị từ chối: không hoàn thêm, không ghi thêm lịch sử.
+		assertThatThrownBy(() -> review.refund(admin, o.getId(), "lần 2"))
+				.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("not_in_review"));
+		assertThat(refunds.countByOrderId(o.getId())).isEqualTo(1);
+		assertThat(balance(r.customer())).isEqualByComparingTo("100000");
+		assertSingleAudit(o, "ORDER_REVIEW_REFUND", admin, "đối tác không có đơn", "amount=50.00");
+	}
+
+	@Test
+	void retryIsAuditedOnce() throws Exception {
+		Ready r = ready("100000");
+		Order o = needsReview(r, link());
+		Long admin = adminId();
+		review.grantOneMoreAttempt(admin, o.getId(), " đối tác chưa có đơn ");
+		assertThat(submission(o).getState()).isEqualTo(SubmissionState.QUEUED);
+		assertThatThrownBy(() -> review.grantOneMoreAttempt(admin, o.getId(), "lần 2"))
+				.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("not_in_review"));
+		assertSingleAudit(o, "ORDER_REVIEW_RETRY", admin, "đối tác chưa có đơn", "attempts=1");
+		submitWorker.runOnce(); // không để lại đơn chờ gửi cho test khác
+	}
+
+	@Test
+	void reviewActionsOnMissingOrderAreNotFound() throws Exception {
+		Long admin = adminId();
+		for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+				() -> review.refund(admin, 999999999L, "x"), () -> review.grantOneMoreAttempt(admin, 999999999L, "x"),
+				() -> review.attach(admin, 999999999L, "1", "x"))) {
+			assertThatThrownBy(call).isInstanceOfSatisfying(ApiException.class,
+					e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+		}
+	}
 }
