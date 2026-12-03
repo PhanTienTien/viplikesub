@@ -447,6 +447,61 @@ export const adminRefillApi = {
     api<Page<AdminRefill>>('GET', '/api/admin/refills', { query: { state, page, size: 20 } }),
 }
 
+// ---- Hỗ trợ ----
+
+export type SupportState = 'OPEN' | 'RESOLVED'
+
+export interface SupportRequestView {
+  state: SupportState
+  message: string
+  reply: string | null
+  createdAt: string
+  resolvedAt: string | null
+}
+
+export interface SupportOrder {
+  packageId: number
+  orderId: number
+  productName: string
+  status: OrderStatus
+  refunded: string | null
+  request: SupportRequestView | null
+  createdAt: string
+}
+
+export interface SupportRow {
+  id: number
+  orderId: number
+  packageId: number
+  username: string
+  productName: string
+  link: string
+  orderStatus: OrderStatus
+  state: SupportState
+  message: string
+  reply: string | null
+  createdAt: string
+  resolvedAt: string | null
+  partnerServiceId: string | null
+  partnerOrderId: string | null
+  partnerStatus: string | null
+  partnerStatusAt: string | null
+  lastSyncedAt: string | null
+  submissionState: SubmissionState | null
+  lastError: string | null
+}
+
+export const supportApi = {
+  orders: (page: number) => api<Page<SupportOrder>>('GET', '/api/support/orders', { query: { page, size: 20 } }),
+  create: (orderId: number, message: string) => api<SupportRequestView>('POST', `/api/support/orders/${orderId}`, { body: { message } }),
+}
+
+export const adminSupportApi = {
+  list: (state: SupportState | undefined, page: number) =>
+    api<Page<SupportRow>>('GET', '/api/admin/support', { query: { state, page, size: 20 } }),
+  resolve: (id: number, reply: string) => api<void>('POST', `/api/admin/support/${id}/resolve`, { body: { reply } }),
+}
+
 // ---- Tổng quan, cài đặt, thông tin website (CP5) ----
 
 export interface DashboardDay {

@@ -4,6 +4,8 @@ import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { WalletPage } from './pages/WalletPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { OrdersPage } from './pages/OrdersPage'
+import { SupportPage } from './pages/SupportPage'
+import { SupportRequestsPage } from './pages/admin/SupportRequestsPage'
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
 import { RefillsPage } from './pages/admin/RefillsPage'
 import { DashboardPage } from './pages/admin/DashboardPage'
@@ -31,6 +33,7 @@ export default function App() {
           <Route element={<CustomerLayout />}>
             <Route path="/dich-vu" element={<ServicesPage />} />
             <Route path="/don-hang" element={<OrdersPage />} />
+            <Route path="/ho-tro" element={<SupportPage />} />
             <Route path="/vi" element={<WalletPage />} />
             <Route path="/tai-khoan" element={<AccountPage />} />
           </Route>
@@ -45,6 +48,7 @@ export default function App() {
             <Route path="nap-tien" element={<TopupsPage />} />
             <Route path="ngan-hang" element={<BankPage />} />
             <Route path="don-hang" element={<AdminOrdersPage />} />
+            <Route path="ho-tro" element={<SupportRequestsPage />} />
             <Route path="bao-hanh" element={<RefillsPage />} />
             <Route path="san-pham" element={<PackagesPage />} />
             <Route path="danh-muc" element={<CategoriesPage />} />

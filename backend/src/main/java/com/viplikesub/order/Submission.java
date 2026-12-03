@@ -18,6 +18,7 @@ public class Submission {
 
 	public static final int DEFAULT_MAX_ATTEMPTS = 5;
 	static final int MAX_ERROR = 1000;
+	static final int MAX_PARTNER_STATUS = 100;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,6 +57,13 @@ public class Submission {
 
 	@Column(name = "last_synced_at")
 	private LocalDateTime lastSyncedAt;
+
+	/** Trạng thái gốc đối tác trả về lần gần nhất (chỉ admin xem; không dùng để quyết định gì). */
+	@Column(name = "partner_status", length = MAX_PARTNER_STATUS)
+	private String partnerStatus;
+
+	@Column(name = "partner_status_at")
+	private LocalDateTime partnerStatusAt;
 
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
@@ -113,6 +121,11 @@ public class Submission {
 		this.state = SubmissionState.SENT;
 		this.syncFailures = 0;
 		this.updatedAt = now;
+	}
+
+	void partnerReported(String status, LocalDateTime now) {
+		this.partnerStatus = status.length() > MAX_PARTNER_STATUS ? status.substring(0, MAX_PARTNER_STATUS) : status;
+		this.partnerStatusAt = now;
 	}
 
 	void syncOk(LocalDateTime now) {
@@ -189,6 +202,14 @@ public class Submission {
 
 	public int getSyncFailures() {
 		return syncFailures;
+	}
+
+	public String getPartnerStatus() {
+		return partnerStatus;
+	}
+
+	public LocalDateTime getPartnerStatusAt() {
+		return partnerStatusAt;
 	}
 
 	public LocalDateTime getLastSyncedAt() {

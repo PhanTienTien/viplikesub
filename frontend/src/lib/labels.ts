@@ -1,4 +1,4 @@
-import type { AlertItem, OrderStatus, RefillState, PackageStatus, RunOutcome, SubmissionState, TopupStatus, TxType, Tier } from '../api/endpoints'
+import type { AlertItem, OrderStatus, RefillState, PackageStatus, RunOutcome, SubmissionState, SupportState, TopupStatus, TxType, Tier } from '../api/endpoints'
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info'
 
@@ -59,6 +59,11 @@ export const submissionState: Record<SubmissionState, string> = {
   SENT: 'Đã gửi',
   REJECTED: 'Bị từ chối',
   UNKNOWN: 'Không rõ kết quả',
+}
+
+export const supportState: Record<SupportState, { label: string; tone: Tone }> = {
+  OPEN: { label: 'Chờ xử lý', tone: 'warning' },
+  RESOLVED: { label: 'Đã xử lý', tone: 'success' },
 }
 
 export const refillState: Record<RefillState, { label: string; tone: Tone }> = {

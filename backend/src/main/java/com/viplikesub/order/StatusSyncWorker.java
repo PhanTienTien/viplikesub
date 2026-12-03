@@ -109,6 +109,7 @@ public class StatusSyncWorker {
 			return;
 		}
 		StatusOk ok = (StatusOk) result;
+		s.partnerReported(ok.status(), now);
 		o.setProgress(ok.charge(), ok.startCount(), ok.remains(), now);
 		String status = ok.status().trim().toLowerCase(Locale.ROOT);
 		switch (status) {
