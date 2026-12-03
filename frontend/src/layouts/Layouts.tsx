@@ -10,6 +10,7 @@ import {
   Gauge,
   Landmark,
   LayoutList,
+  LifeBuoy,
   Plug,
   ReceiptText,
   Settings,
@@ -148,6 +149,9 @@ export function CustomerLayout() {
       <NavLink to="/vi" className={navClass}>
         Ví
       </NavLink>
+      <NavLink to="/ho-tro" className={navClass}>
+        Hỗ trợ
+      </NavLink>
       <NavLink to="/tai-khoan" className={navClass}>
         Tài khoản
       </NavLink>
@@ -195,6 +199,7 @@ const ADMIN_GROUPS: { title: string; items: AdminItem[] }[] = [
       { to: '/admin/tong-quan', label: 'Tổng quan', icon: Gauge },
       { to: '/admin/don-hang', label: 'Đơn hàng', icon: ClipboardList, end: true },
       { to: '/admin/don-hang?status=NEEDS_REVIEW', label: 'Đơn cần kiểm tra', icon: AlertTriangle, review: true },
+      { to: '/admin/ho-tro', label: 'Hỗ trợ', icon: LifeBuoy },
       { to: '/admin/bao-hanh', label: 'Bảo hành', icon: ShieldCheck },
       { to: '/admin/nap-tien', label: 'Nạp tiền', icon: Wallet },
       { to: '/admin/nguoi-dung', label: 'Người dùng', icon: Users },

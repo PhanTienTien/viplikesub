@@ -101,6 +101,7 @@ public class ReviewService {
 			Order o = lockReviewable(orderId);
 			Submission s = submissions.findByOrderId(orderId).orElseThrow();
 			s.attach(pid, Times.now());
+			s.partnerReported(ok.status(), Times.now());
 			o.setStatus(OrderStatus.PROCESSING, Times.now());
 			o.setProgress(ok.charge(), ok.startCount(), ok.remains(), Times.now());
 			audit.record(adminId, "ORDER_REVIEW_ATTACH", "order", orderId, r,

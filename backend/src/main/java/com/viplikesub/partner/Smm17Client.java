@@ -176,7 +176,7 @@ public class Smm17Client {
 			} else {
 				String st = LenientJson.text(n, "status");
 				out.put(id, st == null ? new StatusError("Thiếu trạng thái")
-						: new StatusOk(st, LenientJson.decimal(n, "charge"), LenientJson.whole(n, "start_count"),
+						: new StatusOk(mask(st), LenientJson.decimal(n, "charge"), LenientJson.whole(n, "start_count"),
 								LenientJson.whole(n, "remains")));
 			}
 		}
