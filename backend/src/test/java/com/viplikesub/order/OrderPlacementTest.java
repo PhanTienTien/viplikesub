@@ -134,12 +134,12 @@ class OrderPlacementTest extends OrderIntegrationTest {
 		assertRejectedWithoutCharge(r, () -> place(r, link(), 1000), HttpStatus.SERVICE_UNAVAILABLE, "maintenance");
 
 		// Dưới ngưỡng dừng (20.000đ).
-		FAKE.respond("balance", com.viplikesub.FakeSmm17.Response.json("{\"balance\":\"19999.99\"}"));
+		FAKE.respond("balance", com.viplikesub.FakeSmm17.Response.json("{\"balance\":\"19999.99\",\"currency\":\"VND\"}"));
 		partnerStatus.check();
 		assertRejectedWithoutCharge(r, () -> place(r, link(), 1000), HttpStatus.SERVICE_UNAVAILABLE, "maintenance");
 
 		// Đúng ngưỡng → nhận.
-		FAKE.respond("balance", com.viplikesub.FakeSmm17.Response.json("{\"balance\":\"20000\"}"));
+		FAKE.respond("balance", com.viplikesub.FakeSmm17.Response.json("{\"balance\":\"20000\",\"currency\":\"VND\"}"));
 		partnerStatus.check();
 		assertThat(place(r, link(), 1000).getStatus()).isEqualTo(OrderStatus.QUEUED);
 	}

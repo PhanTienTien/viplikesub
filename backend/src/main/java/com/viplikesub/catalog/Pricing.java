@@ -5,7 +5,8 @@ import java.math.RoundingMode;
 import java.util.Collection;
 
 /**
- * Quy tắc giá. GIẢ ĐỊNH (xác nhận bằng đơn thật ở CP7): {@code rate} của smm17 là giá VNĐ cho {@value #RATE_PER} đơn vị.
+ * Quy tắc giá. {@code rate} của smm17 là giá theo tiền tệ đối tác (USD) cho {@value #RATE_PER} đơn vị; GIẢ ĐỊNH này còn
+ * phải đối chiếu với {@code charge} của đơn thật ở CP7. {@code vndPer} = 1 đơn vị tiền tệ đối tác đổi ra bao nhiêu VNĐ.
  * Giá bán lưu THEO ĐƠN VỊ; làm tròn LÊN 0,01đ, không bao giờ làm tròn lên 1đ.
  */
 public final class Pricing {
@@ -22,18 +23,21 @@ public final class Pricing {
 	private Pricing() {
 	}
 
-	/** Giá vốn một đơn vị = rate / 1000. */
-	public static BigDecimal costPerUnit(BigDecimal rate) {
-		return rate.divide(BigDecimal.valueOf(RATE_PER), COST_SCALE, RoundingMode.UNNECESSARY);
+	/** Giá vốn VNĐ một đơn vị = rate × tỷ giá / 1000, làm tròn LÊN (không bao giờ thấp hơn thực tế). */
+	public static BigDecimal costPerUnit(BigDecimal rate, BigDecimal vndPer) {
+		if (vndPer.signum() <= 0) {
+			throw new IllegalArgumentException("Tỷ giá phải lớn hơn 0");
+		}
+		return rate.multiply(vndPer).divide(BigDecimal.valueOf(RATE_PER), COST_SCALE, RoundingMode.CEILING);
 	}
 
-	/** Giá bán một đơn vị khi nhập = làm tròn LÊN 0,01đ của rate / 1000 × (1 + lãi%). */
-	public static BigDecimal sellUnitPrice(BigDecimal rate, BigDecimal marginPercent) {
+	/** Giá bán một đơn vị khi nhập = làm tròn LÊN 0,01đ của rate × tỷ giá / 1000 × (1 + lãi%). */
+	public static BigDecimal sellUnitPrice(BigDecimal rate, BigDecimal vndPer, BigDecimal marginPercent) {
 		if (marginPercent.signum() < 0 || marginPercent.compareTo(MAX_MARGIN_PERCENT) > 0) {
 			throw new IllegalArgumentException("Lãi phải trong khoảng 0–500%");
 		}
 		BigDecimal factor = BigDecimal.ONE.add(marginPercent.divide(HUNDRED));
-		BigDecimal raw = costPerUnit(rate).multiply(factor);
+		BigDecimal raw = costPerUnit(rate, vndPer).multiply(factor);
 		BigDecimal price = raw.setScale(SELL_SCALE, RoundingMode.CEILING);
 		// Dịch vụ giá vốn 0 vẫn phải có giá bán dương (ràng buộc DB unit_price > 0).
 		return price.signum() == 0 ? new BigDecimal("0.01") : price;

@@ -12,6 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.viplikesub.alert.Alert;
 import com.viplikesub.alert.AlertService;
 import com.viplikesub.common.Times;
+import com.viplikesub.partner.fx.ExchangeRateService;
 import com.viplikesub.partner.snapshot.CatalogRun;
 import com.viplikesub.partner.snapshot.CatalogRunRepository;
 import com.viplikesub.partner.snapshot.PartnerServiceRepository;
@@ -39,9 +40,12 @@ public class PartnerStatusService {
 	private final PartnerServiceRepository services;
 	private final TransactionTemplate tx;
 	private final AlertService alerts;
+	private final ExchangeRateService rates;
 
 	public PartnerStatusService(Smm17Client client, PartnerProperties props, SettingsService settings,
-			CatalogRunRepository runs, PartnerServiceRepository services, TransactionTemplate tx, AlertService alerts) {
+			CatalogRunRepository runs, PartnerServiceRepository services, TransactionTemplate tx, AlertService alerts,
+			ExchangeRateService rates) {
+		this.rates = rates;
 		this.alerts = alerts;
 		this.client = client;
 		this.props = props;
@@ -68,11 +72,12 @@ public class PartnerStatusService {
 		try {
 			Smm17Client.Balance b = client.balance();
 			tx.executeWithoutResult(s -> {
+				checkCurrency(b.currency());
 				settings.set(BALANCE, b.balance().toPlainString());
 				settings.set(CURRENCY, b.currency());
 				settings.set(BALANCE_AT, now);
 				settings.set(LAST_ERROR, "");
-				checkThresholds(b.balance());
+				rates.toVnd(b.balance()).ifPresent(this::checkThresholds);
 			});
 		} catch (PartnerException e) {
 			tx.executeWithoutResult(s -> {
@@ -89,6 +94,14 @@ public class PartnerStatusService {
 				blankToNull(settings.get(LAST_ERROR)), blankToNull(settings.get(LAST_ERROR_AT)),
 				runs.findTopByOrderByIdDesc().orElse(null),
 				runs.findTopByOutcomeOrderByIdDesc(CatalogRun.Outcome.OK).orElse(null), services.countByPresentTrue());
+	}
+
+	/** Đối tác đổi tiền tệ → báo 1 lần; acceptsOrders() tự từ chối đơn cho tới khi khớp lại. */
+	private void checkCurrency(String got) {
+		if (!rates.currency().equals(got) && !got.equals(settings.get(CURRENCY))) {
+			alerts.raise(Alert.Level.CRITICAL, "partner_currency_mismatch", "Đối tác trả tiền tệ \"" + got
+					+ "\" nhưng web đang tính theo " + rates.currency() + ": đang từ chối đơn mới");
+		}
 	}
 
 	/** Cảnh báo khi số dư vượt xuống ngưỡng; báo 1 lần mỗi lần vượt xuống (cờ trong settings). */
@@ -109,7 +122,7 @@ public class PartnerStatusService {
 		settings.set(STOPPED, belowStop ? "1" : "0");
 	}
 
-	/** Lần đo thành công gần nhất (null nếu chưa đo được). */
+	/** Lần đo thành công gần nhất, quy ra VNĐ (null nếu chưa đo được hoặc chưa có tỷ giá). */
 	public record BalanceSnapshot(BigDecimal balance, LocalDateTime measuredAt) {
 	}
 
@@ -119,8 +132,8 @@ public class PartnerStatusService {
 		if (v.isBlank() || at.isBlank()) {
 			return null;
 		}
-		return new BalanceSnapshot(new BigDecimal(v),
-				OffsetDateTime.parse(at).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
+		return rates.toVnd(new BigDecimal(v)).map(vnd -> new BalanceSnapshot(vnd,
+				OffsetDateTime.parse(at).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime())).orElse(null);
 	}
 
 	/**
@@ -129,7 +142,7 @@ public class PartnerStatusService {
 	 */
 	public boolean acceptsOrders() {
 		BalanceSnapshot b = lastBalance();
-		if (b == null) {
+		if (b == null || !rates.usable(settings.get(CURRENCY))) {
 			return false;
 		}
 		long maxAge = settings.getDecimal(MAX_AGE_MINUTES).longValue();

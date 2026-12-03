@@ -30,7 +30,7 @@ _telegram: list = []
 def _reset() -> None:
     with _lock:
         _state.clear()
-        _state.update({"services": [], "services_status": None, "balance": DEFAULT_BALANCE, "requests": {},
+        _state.update({"currency": "VND", "services": [], "services_status": None, "balance": DEFAULT_BALANCE, "requests": {},
                        "add_status": None, "add_error": None, "statuses": {}, "orders": [], "next_order": 500000,
                        "refill_error": None, "refills": [], "next_refill": 80000, "refill_statuses": {}})
 
@@ -55,7 +55,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(length) if length else b""
 
     def do_GET(self):
-        if self.path == "/__requests":
+        if self.path == "/__fx":  # Vietcombank giả
+            self._send(200, b'<ExrateList><Exrate CurrencyCode="USD" Buy="25,960.00" Transfer="25,990.00" Sell="26,370.00" /></ExrateList>')
+        elif self.path == "/__requests":
             with _lock:
                 self._send(200, dict(_state["requests"]))
         elif self.path == "/__orders":
@@ -76,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("reset"):
                 _reset()
             with _lock:
-                for k in ("services", "services_status", "balance", "add_status", "add_error", "refill_error"):
+                for k in ("services", "services_status", "balance", "currency", "add_status", "add_error", "refill_error"):
                     if k in data:
                         _state[k] = data[k]
                 if "statuses" in data:
@@ -114,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send(200, state["services"])
         elif action == "balance":
-            self._send(200, {"balance": state["balance"], "currency": "VND"})
+            self._send(200, {"balance": state["balance"], "currency": state.get("currency", "VND")})
         elif action == "add":
             if state["add_status"]:
                 self._send(int(state["add_status"]), b"Internal Server Error")
