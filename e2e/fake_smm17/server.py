@@ -29,9 +29,11 @@ _telegram: list = []
 
 def _reset() -> None:
     with _lock:
+        # Mã đơn không quay lại số cũ khi reset: DB bắt mã đơn đối tác phải duy nhất.
+        next_order = _state.get("next_order", 500000)
         _state.clear()
         _state.update({"currency": "VND", "services": [], "services_status": None, "balance": DEFAULT_BALANCE, "requests": {},
-                       "add_status": None, "add_error": None, "statuses": {}, "orders": [], "next_order": 500000,
+                       "add_status": None, "add_error": None, "statuses": {}, "orders": [], "next_order": next_order,
                        "refill_error": None, "refills": [], "next_refill": 80000, "refill_statuses": {}})
 
 
