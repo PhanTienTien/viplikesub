@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.viplikesub.audit.AuditService;
 import com.viplikesub.common.ApiException;
 import com.viplikesub.common.Times;
+import com.viplikesub.partner.fx.ExchangeRateService;
 import com.viplikesub.partner.snapshot.PartnerService;
 import com.viplikesub.partner.snapshot.PartnerServiceRepository;
 import com.viplikesub.settings.SettingsService;
@@ -33,10 +34,12 @@ public class ImportService {
 	private final ServicePackageRepository packages;
 	private final AuditService audit;
 	private final SettingsService settings;
+	private final ExchangeRateService rates;
 
 	public ImportService(PartnerServiceRepository partnerServices, WebCategoryRepository categories,
 			ProductRepository products, ServicePackageRepository packages, AuditService audit,
-			SettingsService settings) {
+			SettingsService settings, ExchangeRateService rates) {
+		this.rates = rates;
 		this.partnerServices = partnerServices;
 		this.categories = categories;
 		this.products = products;
@@ -96,6 +99,7 @@ public class ImportService {
 		WebCategory category = categories.findById(categoryId == null ? -1L : categoryId)
 				.orElseThrow(() -> ApiException.field("categoryId", "Chọn danh mục web"));
 
+		BigDecimal vndPer = rates.requireCostFactor();
 		List<String> ids = new ArrayList<>(new LinkedHashSet<>(serviceIds));
 		Map<String, PartnerService> found = partnerServices.findAllById(ids).stream()
 				.collect(Collectors.toMap(PartnerService::getServiceId, Function.identity()));
@@ -114,12 +118,12 @@ public class ImportService {
 				skipped.add(new Skipped(id, "Loại \"" + s.getType() + "\" không được phép bán"));
 			} else if (!allowDuplicate && packages.existsByPartnerServiceId(id)) {
 				skipped.add(new Skipped(id, "Đã nhập trước đó"));
-			} else if (manualPrice != null && manualPrice.compareTo(Pricing.costPerUnit(s.getRate())) < 0) {
+			} else if (manualPrice != null && manualPrice.compareTo(Pricing.costPerUnit(s.getRate(), vndPer)) < 0) {
 				skipped.add(new Skipped(id, "Giá bán thấp hơn giá vốn"));
 			} else {
 				Product product = products.save(new Product(category.getId(), s.getName(), null, Times.now()));
 				BigDecimal price = manualPrice != null ? manualPrice.stripTrailingZeros()
-						: Pricing.sellUnitPrice(s.getRate(), margin);
+						: Pricing.sellUnitPrice(s.getRate(), vndPer, margin);
 				if (price.scale() < 0) {
 					price = price.setScale(0);
 				}

@@ -61,7 +61,7 @@ Biến môi trường bắt buộc: xem `.claude/docs/security.md`. Không bao g
 
 ## 4. Tóm tắt logic cốt lõi
 
-- Tiền: giá gói lưu THEO ĐƠN VỊ, kiểu `DECIMAL(18,4)`. Giá khi nhập = `rate / 1000 × (1 + lãi)` làm tròn LÊN 0,01đ
+- Tiền: giá gói lưu THEO ĐƠN VỊ, kiểu `DECIMAL(18,4)`. Giá khi nhập = `rate × tỷ giá giá vốn / 1000 × (1 + lãi)` làm tròn LÊN 0,01đ
   (lãi mặc định 30%). Không bao giờ làm tròn giá đơn vị lên 1đ. Tiền đơn = giá × số lượng, làm tròn LÊN 0,01đ.
   Chi tiết: `.claude/docs/pricing.md`.
 - Đặt đơn: kiểm tra (đối tác đang bật, số dư smm17 trên ngưỡng dừng, dữ liệu hợp lệ) → trừ ví + tạo đơn + tạo bản ghi
@@ -93,7 +93,8 @@ Không bao giờ thay đổi, không bao giờ giả định khác:
 9. Không test nào gọi smm17.net thật. Chỉ chạy thật ở CP7, có phê duyệt riêng của người dùng trước mỗi bước tốn tiền.
 10. Trang khách không lộ tên đối tác. Lỗi hiện cho khách dùng câu chung ("Dịch vụ đang bảo trì").
 11. Đường dẫn API không tồn tại trả 404, không trả 500.
-12. Giả định phải ghi rõ trong code + giao diện cho tới khi CP7 xác nhận: `rate` của smm17 là giá VNĐ / 1000 đơn vị.
+12. Giả định phải ghi rõ trong code + giao diện cho tới khi CP7 xác nhận: `rate` của smm17 là giá USD / 1000 đơn vị,
+    quy ra VNĐ theo tỷ giá đã lưu. Còn phải đối chiếu với `charge` của đơn thật.
 13. Thao tác xử lý của admin (gắn mã đơn có sẵn, cấp thêm 1 lượt gửi, hoàn tiền) bắt buộc có lý do, xác nhận và ghi lịch sử.
 14. Không có tài khoản mẫu ở production. Admin đầu tiên tạo từ biến môi trường, chỉ khi DB chưa có admin.
 

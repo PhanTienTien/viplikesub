@@ -169,14 +169,24 @@ export interface PartnerStatus {
   ratePer: number
 }
 
+export interface ExchangeRate {
+  currency: string
+  rate: string | null
+  costRate: string | null
+  at: string | null
+  source: string | null
+  lastError: string | null
+  stale: boolean
+}
+
 export interface PartnerServiceRow {
   serviceId: string
   name: string
   type: string
   category: string
   rate: string
-  costPerUnit: string
-  estimatedPrice: string
+  costPerUnit: string | null
+  estimatedPrice: string | null
   min: number
   max: number
   refill: boolean
@@ -268,6 +278,9 @@ export interface AlertItem {
 
 export const partnerApi = {
   status: () => api<PartnerStatus>('GET', '/api/admin/partner'),
+  exchangeRate: () => api<ExchangeRate>('GET', '/api/admin/partner/exchange-rate'),
+  refreshRate: () => api<ExchangeRate>('POST', '/api/admin/partner/exchange-rate/refresh'),
+  setRate: (rate: string, reason: string) => api<ExchangeRate>('POST', '/api/admin/partner/exchange-rate', { body: { rate, reason } }),
   check: () => api<PartnerStatus>('POST', '/api/admin/partner/check'),
   refresh: () => api<CatalogRunInfo>('POST', '/api/admin/partner/catalog/refresh'),
   services: (f: ServiceFilter) => api<Page<PartnerServiceRow>>('GET', '/api/admin/partner/services', { query: { ...f, size: 50 } }),

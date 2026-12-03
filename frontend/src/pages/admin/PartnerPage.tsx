@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { partnerApi, type CatalogRunInfo } from '../../api/endpoints'
 import { Button, Card, ErrorNote, PageTitle, Status } from '../../components/ui'
 import { formatDate, formatVnd } from '../../lib/format'
+import { ExchangeRateCard } from './ExchangeRateCard'
 import { runOutcome } from '../../lib/labels'
 
 export function PartnerPage() {
@@ -31,7 +32,7 @@ export function PartnerPage() {
               </dd>
               <dt className="text-stone-500">Số dư đối tác</dt>
               <dd className="font-medium tabular-nums" data-testid="partner-balance">
-                {s.balance ? formatVnd(s.balance) : '—'} {s.currency && s.currency !== 'VND' ? s.currency : ''}
+                {!s.balance ? '—' : s.currency === 'VND' ? formatVnd(s.balance) : `${s.balance.replace('.', ',')} ${s.currency ?? ''}`}
               </dd>
               <dt className="text-stone-500">Đo lúc</dt>
               <dd className="tabular-nums">{formatDate(s.balanceAt)}</dd>
@@ -57,10 +58,12 @@ export function PartnerPage() {
               </dd>
             </dl>
             <p className="mt-3 text-sm text-stone-500">
-              Tự tải mỗi 24 giờ. Tải lỗi hoặc rỗng thì không gỡ dịch vụ nào. Giả định: rate của đối tác là giá cho {s.ratePer} đơn vị.
+              Tự tải mỗi 24 giờ. Tải lỗi hoặc rỗng thì không gỡ dịch vụ nào. Giả định: rate của đối tác là giá theo tiền tệ đối tác cho {s.ratePer} đơn vị.
             </p>
             <ErrorNote error={refresh.error} />
           </Card>
+
+          <ExchangeRateCard />
         </div>
       ) : null}
     </>

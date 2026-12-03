@@ -14,6 +14,10 @@ partner:
     enabled: true
     api-key: test-key-S3CRET-0001
     read-timeout: 3s
+  fx:
+    # Loopback cổng 9; ExchangeRateTest dùng server giả.
+    base-url: http://127.0.0.1:9/fx
+    timeout: 2s
 
 alert:
   telegram:
