@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,8 @@ import com.viplikesub.wallet.WalletService;
 public class ResellerService {
 
 	static final int MAX_IDS = 100;
+	/** Mỗi đơn bảo hành là một lần gọi đối tác (tuần tự) nên giới hạn thấp hơn. */
+	static final int MAX_REFILLS = 10;
 	private static final String CURRENCY = "VND";
 	private static final String BAD_ORDER = "Incorrect order ID";
 	private static final String BAD_REFILL = "Incorrect refill ID";
@@ -138,11 +141,20 @@ public class ResellerService {
 	}
 
 	private Object status(User user, Map<String, String> p) {
-		return single(p, "order", "orders", BAD_ORDER, raw -> {
-			Long id = id(raw);
-			Order o = id == null ? null : orders.findByIdAndUserId(id, user.getId()).orElse(null);
-			return o == null ? error(BAD_ORDER) : view(o);
-		});
+		if (!p.containsKey("order")) {
+			return many(p.get("orders"), BAD_ORDER, MAX_IDS, ids -> {
+				Map<String, Object> out = new LinkedHashMap<>();
+				ids.forEach(i -> out.put(i, oneStatus(user, i)));
+				return out;
+			});
+		}
+		return oneStatus(user, p.get("order"));
+	}
+
+	private Map<String, Object> oneStatus(User user, String raw) {
+		Long id = id(raw);
+		Order o = id == null ? null : orders.findByIdAndUserId(id, user.getId()).orElse(null);
+		return o == null ? error(BAD_ORDER) : view(o);
 	}
 
 	private Map<String, Object> view(Order o) {
@@ -168,8 +180,24 @@ public class ResellerService {
 		};
 	}
 
-	private Map<String, Object> refill(User user, Map<String, String> p) {
-		Long orderId = id(p.get("order"));
+	private Object refill(User user, Map<String, String> p) {
+		if (!p.containsKey("order")) {
+			return many(p.get("orders"), BAD_ORDER, MAX_REFILLS, ids -> ids.stream().map(i -> {
+				// Lỗi của một đơn không làm hỏng các đơn còn lại.
+				Map<String, Object> r;
+				try {
+					r = oneRefill(user, i);
+				} catch (ApiException e) {
+					r = error(message(e));
+				}
+				return entry("order", i, "refill", r);
+			}).toList());
+		}
+		return oneRefill(user, p.get("order"));
+	}
+
+	private Map<String, Object> oneRefill(User user, String raw) {
+		Long orderId = id(raw);
 		if (orderId == null || orders.findByIdAndUserId(orderId, user.getId()).isEmpty()) {
 			return error(BAD_ORDER);
 		}
@@ -179,12 +207,27 @@ public class ResellerService {
 	}
 
 	private Object refillStatus(User user, Map<String, String> p) {
-		return single(p, "refill", "refills", BAD_REFILL, raw -> {
-			Long id = id(raw);
-			RefillRequest r = id == null ? null
-					: refills.findById(id).filter(x -> x.getUserId().equals(user.getId())).orElse(null);
-			return r == null ? error(BAD_REFILL) : Map.of("status", refillStatusName(r));
-		});
+		if (!p.containsKey("refill")) {
+			return many(p.get("refills"), BAD_REFILL, MAX_IDS,
+					ids -> ids.stream().map(i -> entry("refill", i, "status", oneRefillStatus(user, i))).toList());
+		}
+		return oneRefillStatus(user, p.get("refill"));
+	}
+
+	private Map<String, Object> oneRefillStatus(User user, String raw) {
+		Long id = id(raw);
+		RefillRequest r = id == null ? null
+				: refills.findById(id).filter(x -> x.getUserId().equals(user.getId())).orElse(null);
+		return r == null ? error(BAD_REFILL) : Map.of("status", refillStatusName(r));
+	}
+
+	/** Một dòng của phản hồi dạng mảng: {idName: mã, field: giá trị} hoặc {idName: mã, field: {"error": "..."}}. */
+	private static Map<String, Object> entry(String idName, String raw, String field, Map<String, Object> result) {
+		Long id = id(raw);
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put(idName, id == null ? raw : id);
+		m.put(field, result.containsKey("error") ? result : result.get(field));
+		return m;
 	}
 
 	static String refillStatusName(RefillRequest r) {
@@ -198,22 +241,16 @@ public class ResellerService {
 		};
 	}
 
-	private static Object single(Map<String, String> p, String one, String many, String bad,
-			java.util.function.Function<String, Map<String, Object>> f) {
-		if (p.containsKey(one)) {
-			return f.apply(p.get(one));
-		}
-		List<String> ids = Arrays.stream(p.getOrDefault(many, "").split(",")).map(String::trim)
+	private static Object many(String raw, String bad, int max, Function<List<String>, Object> f) {
+		List<String> ids = Arrays.stream((raw == null ? "" : raw).split(",")).map(String::trim)
 				.filter(s -> !s.isEmpty()).distinct().toList();
 		if (ids.isEmpty()) {
 			return error(bad);
 		}
-		if (ids.size() > MAX_IDS) {
-			return error("Maximum " + MAX_IDS + " IDs per request");
+		if (ids.size() > max) {
+			return error("Maximum " + max + " IDs per request");
 		}
-		Map<String, Object> out = new LinkedHashMap<>();
-		ids.forEach(i -> out.put(i, f.apply(i)));
-		return out;
+		return f.apply(ids);
 	}
 
 	private static Long id(String s) {

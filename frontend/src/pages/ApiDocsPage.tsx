@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiKeyApi } from '../api/endpoints'
 import { useAuth } from '../auth/useAuth'
-import { Button, Card, ErrorNote, Modal, PageTitle, Status } from '../components/ui'
+import { Button, Card, ErrorNote, Modal, PageTitle, Select, Status } from '../components/ui'
 import { td, th } from '../components/table'
 import { formatDate } from '../lib/format'
 
-type Param = [name: string, description: string]
+type Row = [name: string, description: string]
 
 function Code({ children }: { children: string }) {
   return (
@@ -17,21 +17,21 @@ function Code({ children }: { children: string }) {
   )
 }
 
-function Table({ head, rows }: { head: [string, string]; rows: Param[] }) {
+function Table({ head, rows }: { head: Row; rows: Row[] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full">
-        <thead className="border-b border-stone-200">
+    <div className="overflow-hidden rounded-lg border border-stone-200">
+      <table className="w-full table-fixed">
+        <thead className="border-b border-stone-200 bg-stone-50">
           <tr>
-            <th className={`${th} sm:w-40`}>{head[0]}</th>
+            <th className={`${th} w-2/5`}>{head[0]}</th>
             <th className={th}>{head[1]}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100">
           {rows.map(([name, description]) => (
             <tr key={name}>
-              <td className={`${td} font-mono text-[13px]`}>{name}</td>
-              <td className={`${td} break-words [overflow-wrap:anywhere] text-stone-600`}>{description}</td>
+              <td className={`${td} break-words`}>{name}</td>
+              <td className={`${td} break-words text-stone-600`}>{description}</td>
             </tr>
           ))}
         </tbody>
@@ -40,192 +40,295 @@ function Table({ head, rows }: { head: [string, string]; rows: Param[] }) {
   )
 }
 
-interface ActionDoc {
+interface Section {
   id: string
   title: string
-  params: Param[]
-  note?: ReactNode
+  action: string
+  params: Row[]
+  note?: string
   response: string
 }
 
-const ACTIONS: ActionDoc[] = [
+const KEY: Row = ['key', 'API Key']
+
+const SECTIONS: Section[] = [
   {
     id: 'services',
-    title: 'Danh sách dịch vụ',
-    params: [['action', 'services']],
+    title: 'Services',
+    action: 'services',
+    params: [],
     note: 'rate là giá VND cho 1000 đơn vị, theo cấp tài khoản của bạn.',
     response: `[
-  {
-    "service": 12,
-    "name": "View TikTok - Gói nhanh",
-    "type": "Default",
-    "category": "TikTok - View",
-    "rate": "50.00",
-    "min": "100",
-    "max": "100000",
-    "refill": true,
-    "cancel": false
-  }
+    {
+        "service": 1,
+        "name": "View TikTok - Gói nhanh",
+        "type": "Default",
+        "category": "TikTok - View",
+        "rate": "50.00",
+        "min": "100",
+        "max": "100000",
+        "refill": true,
+        "cancel": false
+    },
+    {
+        "service": 2,
+        "name": "Bình luận Facebook",
+        "type": "Custom Comments",
+        "category": "Facebook - Bình luận",
+        "rate": "400000.00",
+        "min": "10",
+        "max": "1500",
+        "refill": false,
+        "cancel": false
+    }
 ]`,
   },
   {
     id: 'add',
-    title: 'Đặt đơn',
-    params: [
-      ['action', 'add'],
-      ['service', 'Mã dịch vụ'],
-      ['link', 'Link http(s), tối đa 500 ký tự'],
-      ['quantity', 'Số lượng (dịch vụ loại Default)'],
-      ['comments', 'Chỉ dùng và bắt buộc với loại Custom Comments: mỗi dòng 1 bình luận, số lượng = số dòng'],
-      ['request_id', 'Tuỳ chọn, nên dùng. Mã đơn bên bạn: tối đa 64 ký tự A-Z a-z 0-9 _ -'],
-    ],
-    note: 'Nếu mất kết nối và không rõ kết quả, gửi lại với cùng request_id: bạn nhận lại mã đơn cũ, không bị trừ tiền lần hai. Không có request_id thì mỗi lần gửi là một đơn mới.',
-    response: `{ "order": 1024 }`,
+    title: 'Add order',
+    action: 'add',
+    params: [],
+    note: 'Khi mất kết nối và không rõ kết quả, gửi lại với cùng request_id: bạn nhận lại mã đơn cũ, không bị trừ tiền lần hai. Không có request_id thì mỗi lần gửi là một đơn mới.',
+    response: `{
+    "order": 99999
+}`,
   },
   {
     id: 'status',
-    title: 'Trạng thái một đơn',
-    params: [
-      ['action', 'status'],
-      ['order', 'Mã đơn'],
-    ],
-    note: 'charge là tiền đã trừ, đã bớt phần hoàn lại.',
+    title: 'Order status',
+    action: 'status',
+    params: [['order', 'Mã đơn']],
+    note: 'Status: Pending (chờ xử lý), Processing (đang kiểm tra), In progress (đang chạy), Completed (hoàn thành), Partial (chạy thiếu, phần thiếu đã hoàn vào ví), Canceled (đã huỷ, đã hoàn toàn bộ). charge là tiền đã trừ, đã bớt phần hoàn lại.',
     response: `{
-  "charge": "50.00",
-  "start_count": "120",
-  "status": "In progress",
-  "remains": "400",
-  "currency": "VND"
+    "charge": "50.00",
+    "start_count": "168",
+    "status": "Completed",
+    "remains": "0",
+    "currency": "VND"
 }`,
   },
   {
     id: 'multi-status',
-    title: 'Trạng thái nhiều đơn',
-    params: [
-      ['action', 'status'],
-      ['orders', 'Các mã đơn cách nhau bằng dấu phẩy, tối đa 100'],
-    ],
+    title: 'Multiple orders status',
+    action: 'status',
+    params: [['orders', 'Các mã đơn cách nhau bằng dấu phẩy (VD: 123,456,789), tối đa 100']],
     response: `{
-  "1024": {
-    "charge": "50.00",
-    "start_count": "120",
-    "status": "Completed",
-    "remains": "0",
-    "currency": "VND"
-  },
-  "9": { "error": "Incorrect order ID" }
+    "123": {
+        "charge": "30.00",
+        "start_count": "3572",
+        "status": "Partial",
+        "remains": "400",
+        "currency": "VND"
+    },
+    "456": {
+        "error": "Incorrect order ID"
+    },
+    "789": {
+        "charge": "50.00",
+        "start_count": "234",
+        "status": "In progress",
+        "remains": "10",
+        "currency": "VND"
+    }
 }`,
   },
   {
-    id: 'balance',
-    title: 'Số dư',
-    params: [['action', 'balance']],
-    response: `{ "balance": "150000.00", "currency": "VND" }`,
+    id: 'refill',
+    title: 'Create refill',
+    action: 'refill',
+    params: [['order', 'Mã đơn Completed hoặc Partial của dịch vụ có refill = true']],
+    note: 'Sau một lần được nhận, đơn đó bảo hành lại được sau 24 giờ.',
+    response: `{
+    "refill": 1
+}`,
   },
   {
-    id: 'refill',
-    title: 'Yêu cầu bảo hành',
-    params: [
-      ['action', 'refill'],
-      ['order', 'Mã đơn Completed hoặc Partial của dịch vụ có refill = true'],
-    ],
-    note: 'Sau một lần được nhận, đơn đó bảo hành lại được sau 24 giờ.',
-    response: `{ "refill": 31 }`,
+    id: 'multi-refill',
+    title: 'Create multiple refill',
+    action: 'refill',
+    params: [['orders', 'Các mã đơn cách nhau bằng dấu phẩy (VD: 123,456), tối đa 10']],
+    note: 'Đơn lỗi không ảnh hưởng các đơn còn lại.',
+    response: `[
+    {
+        "order": 123,
+        "refill": 1
+    },
+    {
+        "order": 456,
+        "refill": {
+            "error": "Incorrect order ID"
+        }
+    }
+]`,
   },
   {
     id: 'refill-status',
-    title: 'Trạng thái bảo hành',
-    params: [
-      ['action', 'refill_status'],
-      ['refill', 'Mã bảo hành'],
-      ['refills', 'Hoặc nhiều mã cách nhau bằng dấu phẩy, tối đa 100'],
-    ],
-    response: `{ "status": "Completed" }`,
+    title: 'Refill status',
+    action: 'refill_status',
+    params: [['refill', 'Mã bảo hành']],
+    note: 'Status: Pending, Processing, In progress, Completed, Rejected, Canceled, Error.',
+    response: `{
+    "status": "Completed"
+}`,
+  },
+  {
+    id: 'multi-refill-status',
+    title: 'Multiple refill status',
+    action: 'refill_status',
+    params: [['refills', 'Các mã bảo hành cách nhau bằng dấu phẩy (VD: 123,456,789), tối đa 100']],
+    response: `[
+    {
+        "refill": 1,
+        "status": "Completed"
+    },
+    {
+        "refill": 2,
+        "status": "Rejected"
+    },
+    {
+        "refill": 3,
+        "status": {
+            "error": "Incorrect refill ID"
+        }
+    }
+]`,
+  },
+  {
+    id: 'balance',
+    title: 'Balance',
+    action: 'balance',
+    params: [],
+    response: `{
+    "balance": "150000.00",
+    "currency": "VND"
+}`,
   },
 ]
 
-const STATUSES: Param[] = [
-  ['Pending', 'Đã nhận, chờ xử lý'],
-  ['In progress', 'Đang chạy'],
-  ['Processing', 'Đang kiểm tra'],
-  ['Completed', 'Hoàn thành'],
-  ['Partial', 'Chạy thiếu, phần thiếu đã hoàn vào ví'],
-  ['Canceled', 'Đã huỷ, đã hoàn toàn bộ vào ví'],
+const ADD_COMMON: Row[] = [
+  ['service', 'Mã dịch vụ'],
+  ['link', 'Link http(s), tối đa 500 ký tự'],
 ]
+const REQUEST_ID: Row = ['request_id', 'Không bắt buộc, nên dùng. Mã đơn bên bạn, tối đa 64 ký tự A-Z a-z 0-9 _ -']
+const ADD_TYPES: Record<string, Row[]> = {
+  Default: [['quantity', 'Số lượng']],
+  'Custom Comments': [['comments', 'Danh sách bình luận cách nhau bằng \\n, số lượng = số dòng']],
+}
 
-const ERRORS: Param[] = [
-  ['HTTP 200 + error', 'Yêu cầu bị từ chối, ví "Not enough funds on balance". Không tạo đơn, không trừ tiền.'],
+const ERRORS: Row[] = [
+  ['HTTP 200 + error', 'Yêu cầu bị từ chối. Không tạo đơn, không trừ tiền.'],
   ['HTTP 429', 'Quá 60 lần gọi mỗi phút. Chờ sang phút sau rồi gọi lại.'],
   ['HTTP 400', 'Tham số đặt trên URL. Chỉ gửi trong body của POST.'],
-  ['HTTP 5xx / timeout', 'Không rõ kết quả. Gửi lại với cùng request_id hoặc kiểm tra đơn trên web trước.'],
+  ['HTTP 5xx / timeout', 'Không rõ kết quả. Gửi lại với cùng request_id, hoặc kiểm tra đơn trên web trước.'],
 ]
 
-export function ApiDocsPage() {
-  const { session } = useAuth()
-  const url = `${window.location.origin}/api/v2`
+function Response({ children }: { children: string }) {
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageTitle sub="Đặt đơn và theo dõi đơn tự động, theo chuẩn SMM API v2. Không có lệnh huỷ đơn.">Tài liệu API</PageTitle>
-      <div className="flex flex-col gap-4">
-        {session ? (
-          <KeyCard />
-        ) : (
-          <Card title="API key">
-            <p className="text-sm text-stone-600">
-              <Link to="/dang-nhap" state={{ from: '/api-docs' }} className="text-accent hover:underline">
-                Đăng nhập
-              </Link>{' '}
-              để tạo API key. Tài khoản cần được cấp quyền API, hãy liên hệ hỗ trợ.
-            </p>
-          </Card>
-        )}
-        <Card title="Thông tin chung">
-          <Table
-            head={['Mục', 'Giá trị']}
-            rows={[
-              ['Method', 'POST'],
-              ['URL', url],
-              ['Content-Type', 'application/x-www-form-urlencoded'],
-              ['Phản hồi', 'JSON'],
-              ['key', 'API key của bạn, bắt buộc ở mọi lời gọi'],
-            ]}
-          />
-          <p className="mt-4 mb-2 text-sm text-stone-600">Ví dụ:</p>
-          <Code>{`curl ${url} \\
-  --data-urlencode "key=API_KEY" \\
-  -d "action=add" -d "service=12" -d "quantity=1000" \\
-  --data-urlencode "link=https://www.tiktok.com/@ten/video/1" \\
-  -d "request_id=don-0001"`}</Code>
-        </Card>
-        {ACTIONS.map((a) => (
-          <section key={a.id} data-testid={`api-${a.id}`}>
-            <Card title={a.title}>
-              <div className="flex flex-col gap-4">
-                <Table head={['Tham số', 'Mô tả']} rows={a.params} />
-                {a.note ? <p className="max-w-3xl text-sm text-stone-600">{a.note}</p> : null}
-                <div>
-                  <p className="mb-2 text-sm font-medium text-stone-700">Phản hồi mẫu</p>
-                  <Code>{a.response}</Code>
-                </div>
-              </div>
-            </Card>
-          </section>
-        ))}
-        <Card title="Trạng thái đơn">
-          <Table head={['Giá trị', 'Ý nghĩa']} rows={STATUSES} />
-        </Card>
-        <Card title="Lỗi">
-          <Table head={['Phản hồi', 'Ý nghĩa']} rows={ERRORS} />
-          <div className="mt-4">
-            <Code>{`{ "error": "Invalid API key" }`}</Code>
-          </div>
-        </Card>
-      </div>
+    <div>
+      <h2 className="mb-2 text-sm font-medium text-stone-900">Example response</h2>
+      <Code>{children}</Code>
     </div>
   )
 }
 
-function KeyCard() {
+function SectionView({ section }: { section: Section }) {
+  const [type, setType] = useState('Default')
+  const isAdd = section.id === 'add'
+  const rows: Row[] = [KEY, ['action', `"${section.action}"`], ...(isAdd ? [...ADD_COMMON, ...ADD_TYPES[type], REQUEST_ID] : section.params)]
+  return (
+    <div className="flex flex-col gap-4" data-testid={`api-${section.id}`}>
+      {isAdd ? (
+        <Select label="Type" value={type} onChange={setType}>
+          {Object.keys(ADD_TYPES).map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </Select>
+      ) : null}
+      <Table head={['Parameters', 'Description']} rows={rows} />
+      <Response>{section.response}</Response>
+      {section.note ? <p className="max-w-3xl text-sm text-stone-600">{section.note}</p> : null}
+    </div>
+  )
+}
+
+function ErrorsView() {
+  return (
+    <div className="flex flex-col gap-4" data-testid="api-errors">
+      <Table head={['Response', 'Description']} rows={ERRORS} />
+      <Response>{`{
+    "error": "Not enough funds on balance"
+}`}</Response>
+    </div>
+  )
+}
+
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-4 gap-y-1 px-5 py-3 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+      <dt className="text-stone-600">{label}</dt>
+      <dd className="min-w-0 break-words font-medium text-stone-900">{children}</dd>
+    </div>
+  )
+}
+
+const MENU = [...SECTIONS.map(({ id, title }) => ({ id, title })), { id: 'errors', title: 'Errors' }]
+
+export function ApiDocsPage() {
+  const { session } = useAuth()
+  // Mục đang xem nằm trên URL để gửi link thẳng tới từng mục.
+  const [params] = useSearchParams()
+  const current = MENU.find((m) => m.id === params.get('muc'))?.id ?? 'services'
+  const section = SECTIONS.find((s) => s.id === current)
+  return (
+    <>
+      <PageTitle>Tài liệu API</PageTitle>
+      <section className="mb-4 rounded-xl border border-stone-200 bg-white">
+        <dl className="divide-y divide-stone-100" data-testid="api-info">
+          <InfoRow label="API URL">{`${window.location.origin}/api/v2`}</InfoRow>
+          <InfoRow label="API Key">
+            {session ? (
+              <KeyPanel />
+            ) : (
+              <span>
+                <Link to="/dang-nhap" state={{ from: '/api-docs' }} className="text-accent hover:underline">
+                  Đăng nhập
+                </Link>{' '}
+                để lấy key
+              </span>
+            )}
+          </InfoRow>
+          <InfoRow label="HTTP Method">POST</InfoRow>
+          <InfoRow label="Content-Type">application/x-www-form-urlencoded</InfoRow>
+          <InfoRow label="Response">JSON</InfoRow>
+        </dl>
+      </section>
+      <Card>
+        <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+          <nav aria-label="Mục tài liệu API" className="grid grid-cols-2 content-start gap-1 lg:grid-cols-1">
+            {MENU.map((m) => (
+              <Link
+                key={m.id}
+                to={`?muc=${m.id}`}
+                replace
+                aria-current={m.id === current ? 'true' : undefined}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out ${
+                  m.id === current ? 'bg-accent text-white' : 'text-accent hover:bg-accent-soft'
+                }`}
+              >
+                {m.title}
+              </Link>
+            ))}
+          </nav>
+          <div className="min-w-0">{section ? <SectionView key={section.id} section={section} /> : <ErrorsView />}</div>
+        </div>
+      </Card>
+    </>
+  )
+}
+
+function KeyPanel() {
   const qc = useQueryClient()
   const [confirm, setConfirm] = useState<'replace' | 'revoke' | null>(null)
   const [copied, setCopied] = useState(false)
@@ -252,10 +355,10 @@ function KeyCard() {
   }
   const key = generate.data?.key
   return (
-    <Card title="API key">
+    <>
       <ErrorNote error={q.error} />
       {v ? (
-        <div className="flex flex-col items-start gap-3 text-sm" data-testid="api-key-card">
+        <div className="flex flex-col items-start gap-3 text-sm font-normal" data-testid="api-key-card">
           {v.enabled ? <Status tone="success">API đang hoạt động</Status> : <Status tone="neutral">API đang tạm tắt</Status>}
           {!v.allowed ? <p className="text-stone-600">Tài khoản chưa được cấp quyền API. Vui lòng liên hệ hỗ trợ.</p> : null}
           {key ? (
@@ -312,6 +415,6 @@ function KeyCard() {
           </Button>
         </div>
       </Modal>
-    </Card>
+    </>
   )
 }
