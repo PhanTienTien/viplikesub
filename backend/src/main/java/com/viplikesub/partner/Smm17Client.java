@@ -223,7 +223,7 @@ public class Smm17Client {
 		}
 		Map<String, String> out = new LinkedHashMap<>();
 		for (String id : refillIds) {
-			JsonNode n = root.isObject() ? root.get(id) : null;
+			JsonNode n = root.isObject() ? root.get(id) : refillEntry(root, id);
 			String st = null;
 			if (n != null && n.isObject() && !n.has("error")) {
 				st = LenientJson.text(n, "status");
@@ -233,6 +233,16 @@ public class Smm17Client {
 			out.put(id, st == null || st.isBlank() ? null : mask(st.length() > 100 ? st.substring(0, 100) : st));
 		}
 		return out;
+	}
+
+	/** Dạng mảng theo tài liệu smm17: [{"refill":1,"status":"Completed"},{"refill":3,"status":{"error":"..."}}]. */
+	private static JsonNode refillEntry(JsonNode array, String id) {
+		for (JsonNode n : array) {
+			if (n.isObject() && id.equals(LenientJson.text(n, "refill"))) {
+				return n;
+			}
+		}
+		return null;
 	}
 
 	/** Bỏ qua dòng thiếu trường bắt buộc thay vì làm hỏng cả danh mục. */

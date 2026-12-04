@@ -143,7 +143,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {"refill": rid})
         elif action == "refill_status":
             ids = (form.get("refills") or form.get("refill") or "").split(",")
-            self._send(200, {i: {"status": state["refill_statuses"].get(i, "Pending")} for i in ids})
+            # Mảng, đúng ví dụ trong tài liệu smm17.
+            self._send(200, [{"refill": i, "status": state["refill_statuses"].get(i, "Pending")} for i in ids])
         elif action == "status":
             ids = (form.get("orders") or form.get("order") or "").split(",")
             created = {o["order"]: o for o in state["orders"]}

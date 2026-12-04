@@ -156,17 +156,18 @@ public final class FakeSmm17 {
 			} else if (r == null && action.equals("refill")) {
 				r = Response.json("{\"refill\":" + nextRefill.incrementAndGet() + "}");
 			} else if (r == null && action.equals("refill_status")) {
-				StringBuilder sb = new StringBuilder("{");
+				// Mảng, đúng ví dụ trong tài liệu smm17.
+				StringBuilder sb = new StringBuilder("[");
 				String[] ids = form.getOrDefault("refills", form.getOrDefault("refill", "")).split(",");
 				for (int i = 0; i < ids.length; i++) {
 					if (i > 0) {
 						sb.append(',');
 					}
 					String st = refillStatuses.get(ids[i]);
-					sb.append('"').append(ids[i]).append("\":")
-							.append(st == null ? "{\"error\":\"Incorrect refill ID\"}" : "{\"status\":\"" + st + "\"}");
+					sb.append("{\"refill\":").append(ids[i]).append(",\"status\":")
+							.append(st == null ? "{\"error\":\"Incorrect refill ID\"}" : "\"" + st + "\"").append('}');
 				}
-				r = Response.json(sb.append('}').toString());
+				r = Response.json(sb.append(']').toString());
 			} else if (r == null) {
 				r = Response.json("{\"error\":\"Incorrect request\"}");
 			}
