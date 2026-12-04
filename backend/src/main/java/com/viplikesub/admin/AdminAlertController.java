@@ -27,8 +27,8 @@ public class AdminAlertController {
 
 	@GetMapping
 	public PageResponse<AlertResponse> list(@RequestParam(defaultValue = "0") int page,
-			@RequestParam(defaultValue = "30") int size) {
-		return PageResponse.of(alerts.list(PageResponse.request(page, size, Sort.by(Sort.Direction.DESC, "id"))),
+			@RequestParam(defaultValue = "30") int size, @RequestParam(defaultValue = "ALL") AlertService.Kind kind) {
+		return PageResponse.of(alerts.list(kind, PageResponse.request(page, size, Sort.by(Sort.Direction.DESC, "id"))),
 				a -> new AlertResponse(a.getId(), a.getLevel(), a.getCode(), a.getMessage(), Times.iso(a.getCreatedAt()),
 						a.getSentAt() != null));
 	}

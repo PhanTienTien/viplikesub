@@ -140,6 +140,11 @@ public class Order {
 		return link;
 	}
 
+	/** Khác null = đơn đặt qua API bán lại. */
+	public String getApiRequestHash() {
+		return apiRequestHash;
+	}
+
 	public long getQuantity() {
 		return quantity;
 	}

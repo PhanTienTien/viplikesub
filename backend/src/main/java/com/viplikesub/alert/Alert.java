@@ -16,6 +16,11 @@ import jakarta.persistence.Table;
 @Table(name = "alerts")
 public class Alert {
 
+	/**
+	 * Tin "đơn mới" cho admin: mức INFO nhưng VẪN gửi Telegram (các INFO khác chỉ xem trên web).
+	 */
+	public static final String ORDER_NEW = "order_new";
+
 	public enum Level {
 		INFO, WARN, CRITICAL
 	}
@@ -62,6 +67,11 @@ public class Alert {
 		this.sendAttempts++;
 		this.sendError = error == null ? null : error.length() > 500 ? error.substring(0, 499) + "…" : error;
 		return sendAttempts;
+	}
+
+	/** Telegram báo gửi quá nhanh (HTTP 429): ghi lỗi nhưng KHÔNG tính là một lần thử. */
+	void noteRateLimited(String error) {
+		this.sendError = error == null ? null : error.length() > 500 ? error.substring(0, 499) + "…" : error;
 	}
 
 	void markSkipped() {

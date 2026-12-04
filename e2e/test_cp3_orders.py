@@ -137,6 +137,21 @@ def test_order_partial_refund_and_review(browser: Browser, stack) -> None:
     expect(row1.get_by_test_id("partner-charge")).to_have_text("21đ")
     expect(row1.get_by_test_id("order-profit")).to_have_text("lãi +9đ")
 
+    # Mỗi đơn mới có đúng 1 tin Telegram cho admin, kèm mã smm17, khách và link.
+    def order_notices() -> list[str]:
+        return [m.get("text", "") for m in stack.telegram_messages()
+                if "Đơn mới #" in m.get("text", "") and link1 in m.get("text", "")]
+    until(lambda: len(order_notices()) == 1, "tin đơn mới đi Telegram", page=admin)
+    text = order_notices()[0]
+    assert f"Đã gửi, mã smm17 {pid1}" in text and f"Khách: {username}" in text and "Số lượng: 1.000" in text, text
+
+    # Trang Cảnh báo: mặc định ẩn tin đơn mới, chọn "Chỉ tin đơn mới" thì thấy.
+    admin_go(admin, "Cảnh báo")
+    expect(admin.get_by_label("Hiển thị")).to_have_value("OTHERS")
+    expect(admin.get_by_text(link1)).to_have_count(0)
+    admin.get_by_label("Hiển thị").select_option("ORDERS")
+    expect(admin.get_by_test_id("alerts")).to_contain_text(link1)
+
     # 2. Đối tác trả 500 khi gửi → đơn cần kiểm tra → admin hoàn tiền (bắt buộc lý do).
     stack.control(add_status=500)
     link2 = f"https://www.tiktok.com/@e2e/video/{secrets.token_hex(4)}"
