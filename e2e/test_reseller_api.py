@@ -35,10 +35,26 @@ def test_reseller_api(browser: Browser, stack) -> None:
     customer.set_viewport_size({"width": 360, "height": 740})
     customer.goto(f"{stack.base_url}/api-docs")
     expect(customer.get_by_role("heading", name="Tài liệu API")).to_be_visible()
-    for a in ("services", "add", "status", "multi-status", "balance", "refill", "refill-status"):
+    expect(customer.get_by_test_id("api-info")).to_contain_text(f"{stack.base_url}/api/v2")
+    expect(customer.get_by_test_id("api-info")).to_contain_text("để lấy key")
+    expect(customer.get_by_test_id("api-services")).to_be_visible()
+    menu = customer.get_by_role("navigation", name="Mục tài liệu API")
+    for name, a in (("Add order", "add"), ("Order status", "status"), ("Multiple orders status", "multi-status"),
+                    ("Create refill", "refill"), ("Create multiple refill", "multi-refill"), ("Refill status", "refill-status"),
+                    ("Multiple refill status", "multi-refill-status"), ("Balance", "balance"), ("Errors", "errors"),
+                    ("Services", "services")):
+        menu.get_by_role("link", name=name, exact=True).click()
         expect(customer.get_by_test_id(f"api-{a}")).to_be_visible()
-    assert "smm17" not in customer.content().lower()
-    assert customer.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        expect(customer.locator("[data-testid^=api-]:not([data-testid=api-info])")).to_have_count(1)
+        assert "smm17" not in customer.content().lower()
+        assert customer.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), name
+    menu.get_by_role("link", name="Add order").click()
+    expect(customer.get_by_test_id("api-add")).to_contain_text("quantity")
+    customer.get_by_label("Type").select_option("Custom Comments")
+    expect(customer.get_by_test_id("api-add")).to_contain_text("comments")
+    expect(customer.get_by_role("cell", name="quantity", exact=True)).to_have_count(0)
+    customer.reload()  # mục đang xem nằm trên URL
+    expect(customer.get_by_test_id("api-add")).to_be_visible()
     customer.set_viewport_size({"width": 1280, "height": 800})
 
     setup_package(admin, stack, service_id=8901, name="View TikTok qua API", category="View API")

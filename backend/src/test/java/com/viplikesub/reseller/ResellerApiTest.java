@@ -419,9 +419,10 @@ class ResellerApiTest extends OrderIntegrationTest {
 		call(key, "action", "refill_status", "refill", rid).andExpect(jsonPath("$.status").value("Pending"));
 		jdbc.update("update refill_requests set partner_status = 'Completed' where id = ?", Long.valueOf(rid));
 		call(key, "action", "refill_status", "refills", rid + ",77777777,x")
-				.andExpect(jsonPath("$." + rid + ".status").value("Completed"))
-				.andExpect(jsonPath("$.77777777.error").value("Incorrect refill ID"))
-				.andExpect(jsonPath("$.x.error").value("Incorrect refill ID"));
+				.andExpect(jsonPath("$.length()").value(3))
+				.andExpect(jsonPath("$[0].refill").value(Integer.valueOf(rid))).andExpect(jsonPath("$[0].status").value("Completed"))
+				.andExpect(jsonPath("$[1].refill").value(77777777)).andExpect(jsonPath("$[1].status.error").value("Incorrect refill ID"))
+				.andExpect(jsonPath("$[2].refill").value("x")).andExpect(jsonPath("$[2].status.error").value("Incorrect refill ID"));
 		for (String[] st : new String[][] { { "REJECTED", "Rejected" }, { "FAILED", "Error" }, { "REQUESTED", "Pending" } }) {
 			jdbc.update("update refill_requests set state = ? where id = ?", st[0], Long.valueOf(rid));
 			call(key, "action", "refill_status", "refill", rid).andExpect(jsonPath("$.status").value(st[1]));
@@ -431,6 +432,38 @@ class ResellerApiTest extends OrderIntegrationTest {
 		expectError(call(stranger, "action", "refill", "order", id.toString()), "Incorrect order ID");
 		expectError(call(key, "action", "refill"), "Incorrect order ID");
 		expectError(call(key, "action", "refill_status"), "Incorrect refill ID");
+	}
+
+	@Test
+	void multipleRefillIsolatesErrorsAndLimitsBatch() throws Exception {
+		Ready r = ready("1000", "Default", "35", 100, 100000, true);
+		String key = keyFor(r.customer());
+		Long ok = add(key, r, link());
+		Long ok2 = add(key, r, link());
+		submitWorker.runOnce();
+		for (Long o : List.of(ok, ok2)) {
+			FAKE.status(submissions.findByOrderId(o).orElseThrow().getPartnerOrderId(), "Completed", 0);
+		}
+		syncWorker.runOnce();
+		Long running = add(key, r, link());
+		String pid = submissions.findByOrderId(ok).orElseThrow().getPartnerOrderId();
+		Account other = register();
+		String stranger = keyFor(other);
+		call(stranger, "action", "refill", "orders", ok.toString())
+				.andExpect(jsonPath("$[0].refill.error").value("Incorrect order ID"));
+		call(key, "action", "refill", "orders", running + "," + ok + ",x, " + ok + "," + ok2).andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(4))
+				.andExpect(jsonPath("$[0].order").value(running.intValue()))
+				.andExpect(jsonPath("$[0].refill.error").value("Refill is not available for this order"))
+				.andExpect(jsonPath("$[1].order").value(ok.intValue())).andExpect(jsonPath("$[1].refill").isNumber())
+				.andExpect(jsonPath("$[2].order").value("x")).andExpect(jsonPath("$[2].refill.error").value("Incorrect order ID"))
+				.andExpect(jsonPath("$[3].refill").isNumber());
+		// Mã lặp chỉ gọi đối tác một lần.
+		assertThat(FAKE.countAction("refill", "order", pid)).isEqualTo(1);
+		expectError(call(key, "action", "refill", "orders", ids(11)), "Maximum 10 IDs per request");
+		call(key, "action", "refill", "orders", ids(10)).andExpect(jsonPath("$.length()").value(10));
+		expectError(call(key, "action", "refill", "orders", " , "), "Incorrect order ID");
+		expectError(call(key, "action", "refill_status", "refills", ids(101)), "Maximum 100 IDs per request");
 	}
 
 	@Test
