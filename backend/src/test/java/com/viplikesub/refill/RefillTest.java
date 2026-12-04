@@ -189,6 +189,21 @@ class RefillTest extends OrderIntegrationTest {
 	}
 
 	@Test
+	void refillStatusReadsArrayAndObjectResponses() {
+		FAKE.respond("refill_status", Response.json("""
+				["rác", {"refill":1,"status":"Completed"}, {"refill":"2","status":"Rejected"},
+				 {"refill":3,"status":{"error":"Incorrect refill ID"}}, {"refill":4,"error":"x","status":"Completed"},
+				 {"status":"Completed"}, {"refill":99,"status":"Completed"}]"""));
+		var arr = client.refillStatus(List.of("1", "2", "3", "4", "5"));
+		assertThat(arr).containsOnlyKeys("1", "2", "3", "4", "5").containsEntry("1", "Completed").containsEntry("2", "Rejected")
+				.containsEntry("3", null).containsEntry("4", null).containsEntry("5", null);
+
+		FAKE.respond("refill_status", Response.json("{\"1\":{\"status\":\"Completed\"},\"2\":\"Pending\",\"3\":{\"error\":\"x\"}}"));
+		assertThat(client.refillStatus(List.of("1", "2", "3"))).containsEntry("1", "Completed").containsEntry("2", "Pending")
+				.containsEntry("3", null);
+	}
+
+	@Test
 	void refillStatusSyncUsesBatchAndBatchFailureChangesNothing() throws Exception {
 		Ready r = refillable();
 		Order a = finished(r, "Completed", 0);
