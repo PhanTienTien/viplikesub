@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminApi, type AdminUser, type Tier } from '../../api/endpoints'
+import { adminApi, adminResellerApi, type AdminUser, type Tier } from '../../api/endpoints'
 import { Button, Card, ConfirmDialog, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
 import { td, tdNum, th } from '../../components/table'
 import { formatDate, formatVnd, parseVndAmount } from '../../lib/format'
@@ -11,6 +11,9 @@ type Action =
   | { kind: 'unlock'; user: AdminUser }
   | { kind: 'adjust'; user: AdminUser; direction: 'CREDIT' | 'DEBIT' }
   | { kind: 'tier'; user: AdminUser }
+  | { kind: 'api-allow'; user: AdminUser }
+  | { kind: 'api-deny'; user: AdminUser }
+  | { kind: 'api-revoke'; user: AdminUser }
 
 export function UsersPage() {
   const qc = useQueryClient()
@@ -31,6 +34,8 @@ export function UsersPage() {
       if (a.kind === 'lock') return adminApi.lock(a.user.id, reason)
       if (a.kind === 'unlock') return adminApi.unlock(a.user.id, reason)
       if (a.kind === 'tier') return adminApi.setTier(a.user.id, tier, reason)
+      if (a.kind === 'api-revoke') return adminResellerApi.revokeKey(a.user.id, reason)
+      if (a.kind !== 'adjust') return adminResellerApi.access(a.user.id, a.kind === 'api-allow', reason)
       const value = parseVndAmount(amount)
       if (!value) throw new Error('amount')
       return adminApi.adjust(a.user.id, a.direction, value, reason)
@@ -106,6 +111,7 @@ export function UsersPage() {
                     <th className={th}>Email</th>
                     <th className={th}>Cấp</th>
                     <th className={th}>Trạng thái</th>
+                    <th className={th}>API</th>
                     <th className={`${th} text-right`}>Số dư</th>
                     <th className={th}>Ngày tạo</th>
                     <th className={th}>
@@ -125,6 +131,7 @@ export function UsersPage() {
                       <td className={td}>
                         {u.locked ? <Status tone="danger">Đã khoá</Status> : <Status tone="success">Hoạt động</Status>}
                       </td>
+                      <td className={`${td} whitespace-nowrap text-stone-600`}>{u.apiAllowed ? (u.apiKeyHint ? `Key …${u.apiKeyHint}` : 'Đã cấp quyền') : '—'}</td>
                       <td className={tdNum}>{formatVnd(u.balance)}</td>
                       <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>{formatDate(u.createdAt)}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>
@@ -132,6 +139,16 @@ export function UsersPage() {
                           {u.role !== 'ADMIN' ? (
                             <Button size="sm" variant="ghost" onClick={() => open({ kind: 'tier', user: u })}>
                               Cấp
+                            </Button>
+                          ) : null}
+                          {u.role !== 'ADMIN' ? (
+                            <Button size="sm" variant="ghost" onClick={() => open({ kind: u.apiAllowed ? 'api-deny' : 'api-allow', user: u })}>
+                              {u.apiAllowed ? 'Bỏ quyền API' : 'Cấp API'}
+                            </Button>
+                          ) : null}
+                          {u.apiKeyHint ? (
+                            <Button size="sm" variant="ghost" onClick={() => open({ kind: 'api-revoke', user: u })}>
+                              Thu hồi key
                             </Button>
                           ) : null}
                           <Button size="sm" variant="ghost" onClick={() => open({ kind: 'adjust', user: u, direction: 'CREDIT' })}>
@@ -169,7 +186,7 @@ export function UsersPage() {
         title={dialogTitle(action)}
         description={action ? dialogDescription(action) : undefined}
         confirmLabel={action?.kind === 'lock' ? 'Khoá tài khoản' : 'Xác nhận'}
-        danger={action?.kind === 'lock' || (action?.kind === 'adjust' && action.direction === 'DEBIT')}
+        danger={action?.kind === 'lock' || action?.kind === 'api-deny' || action?.kind === 'api-revoke' || (action?.kind === 'adjust' && action.direction === 'DEBIT')}
         requireReason
         pending={run.isPending}
         error={run.error instanceof Error && run.error.message === 'amount' ? null : run.error}
@@ -196,6 +213,9 @@ function dialogTitle(a: Action | null) {
   if (!a) return ''
   if (a.kind === 'lock') return `Khoá tài khoản ${a.user.username}`
   if (a.kind === 'unlock') return `Mở khoá tài khoản ${a.user.username}`
+  if (a.kind === 'api-allow') return `Cấp quyền API cho ${a.user.username}`
+  if (a.kind === 'api-deny') return `Bỏ quyền API của ${a.user.username}`
+  if (a.kind === 'api-revoke') return `Thu hồi API key của ${a.user.username}`
   if (a.kind === 'tier') return `Đổi cấp khách ${a.user.username}`
   return `${a.direction === 'CREDIT' ? 'Cộng tiền cho' : 'Trừ tiền của'} ${a.user.username}`
 }
@@ -203,6 +223,9 @@ function dialogTitle(a: Action | null) {
 function dialogDescription(a: Action) {
   if (a.kind === 'lock') return 'Người dùng bị đăng xuất ngay và không đăng nhập được cho tới khi mở khoá.'
   if (a.kind === 'unlock') return 'Người dùng sẽ đăng nhập lại được.'
+  if (a.kind === 'api-allow') return 'Khách tự tạo được API key và đặt đơn bằng số dư ví của mình.'
+  if (a.kind === 'api-deny') return 'API key hiện tại bị xoá ngay. Cấp lại quyền thì khách phải tạo key mới.'
+  if (a.kind === 'api-revoke') return 'Key ngừng hoạt động ngay. Khách vẫn còn quyền và tạo được key mới.'
   if (a.kind === 'tier') return `Cấp hiện tại: ${tierLabel[a.user.tier]}. Giá theo cấp áp dụng cho đơn đặt sau khi đổi.`
   return `Số dư hiện tại: ${formatVnd(a.user.balance)}. Thao tác được ghi vào lịch sử.`
 }

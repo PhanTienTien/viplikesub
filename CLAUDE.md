@@ -6,7 +6,8 @@
 
 viplikesub là website SMM panel tiếng Việt, bán lại dịch vụ tăng tương tác mạng xã hội (like, follow, view, bình luận)
 cho khách lẻ, tính bằng VNĐ. Nguồn hàng duy nhất là smm17.net qua SMM API v2. Web chỉ làm: bán, giữ tiền trong ví nội bộ
-của khách, gửi đơn sang smm17, theo dõi trạng thái, hoàn tiền đúng và bảo hành (refill). Không có bot, không có đối tác
+của khách, gửi đơn sang smm17, theo dõi trạng thái, hoàn tiền đúng, bảo hành (refill) và API bán lại chuẩn SMM v2
+(`POST /api/v2`, package `reseller`, mặc định TẮT, chỉ bật sau CP7, chỉ khách được admin cấp quyền). Không có bot, không có đối tác
 khác, không có đối tác giả lập, không có hệ thống tự động hoá nào khác.
 
 Trạng thái: đang làm theo từng checkpoint (xem `.claude/docs/workflow.md`). CP1–CP6 đã có code (tài khoản, ví, danh mục,

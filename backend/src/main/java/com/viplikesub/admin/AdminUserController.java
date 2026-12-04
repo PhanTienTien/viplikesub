@@ -38,10 +38,10 @@ public class AdminUserController {
 	}
 
 	public record UserResponse(Long id, String username, String email, Role role, Tier tier, boolean locked,
-			String balance, String createdAt) {
+			String balance, String createdAt, boolean apiAllowed, String apiKeyHint) {
 		static UserResponse of(UserRow r) {
 			return new UserResponse(r.id(), r.username(), r.email(), r.role(), r.tier(), r.locked(),
-					Money.str(r.balance()), Times.iso(r.createdAt()));
+					Money.str(r.balance()), Times.iso(r.createdAt()), r.apiAllowed(), r.apiKeyHint());
 		}
 	}
 

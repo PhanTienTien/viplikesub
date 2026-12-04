@@ -4,7 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 
 // Backend mặc định :8080; E2E trỏ sang cổng khác qua biến môi trường VITE_API_TARGET.
 const apiTarget = process.env.VITE_API_TARGET ?? 'http://localhost:8080'
-const proxy = { '/api': { target: apiTarget, changeOrigin: false } }
+// Có '/' cuối: '/api' trần sẽ nuốt luôn trang /api-docs.
+const proxy = { '/api/': { target: apiTarget, changeOrigin: false } }
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
