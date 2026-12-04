@@ -22,6 +22,7 @@ import com.viplikesub.partner.Smm17Client.Retryable;
 import com.viplikesub.partner.Smm17Client.Sent;
 import com.viplikesub.partner.Smm17Client.SubmitResult;
 import com.viplikesub.partner.Smm17Client.Unknown;
+import com.viplikesub.user.UserRepository;
 
 import jakarta.persistence.EntityManager;
 
@@ -48,17 +49,20 @@ public class SubmitWorker {
 	private final Smm17Client client;
 	private final RefundService refunds;
 	private final AlertService alerts;
+	private final UserRepository users;
 	private final TransactionTemplate tx;
 	private final EntityManager em;
 
 	public SubmitWorker(SubmissionRepository submissions, OrderRepository orders, ServicePackageRepository packages,
-			Smm17Client client, RefundService refunds, AlertService alerts, TransactionTemplate tx, EntityManager em) {
+			Smm17Client client, RefundService refunds, AlertService alerts, UserRepository users, TransactionTemplate tx,
+			EntityManager em) {
 		this.submissions = submissions;
 		this.orders = orders;
 		this.packages = packages;
 		this.client = client;
 		this.refunds = refunds;
 		this.alerts = alerts;
+		this.users = users;
 		this.tx = tx;
 		this.em = em;
 	}
@@ -131,6 +135,7 @@ public class SubmitWorker {
 			case Sent sent -> {
 				s.sent(sent.partnerOrderId(), now);
 				o.setStatus(OrderStatus.PROCESSING, now);
+				notifyNewOrder(o, "Đã gửi, mã smm17 " + sent.partnerOrderId());
 			}
 			case Rejected rej -> reject(o, s, "Đối tác từ chối: " + rej.message(), now);
 			case Retryable retry -> {
@@ -145,6 +150,7 @@ public class SubmitWorker {
 				o.setStatus(OrderStatus.NEEDS_REVIEW, now);
 				alerts.raise(Alert.Level.CRITICAL, "order_needs_review", "Đơn #" + o.getId()
 						+ " không rõ đối tác đã nhận hay chưa, KHÔNG tự gửi lại. Kiểm tra trên đối tác: " + unk.message());
+				notifyNewOrder(o, "KHÔNG RÕ kết quả gửi, cần kiểm tra");
 			}
 		}
 	}
@@ -153,6 +159,17 @@ public class SubmitWorker {
 		s.rejected(reason, now);
 		o.setStatus(OrderStatus.REJECTED, now);
 		refunds.refund(o, OrderRefund.Kind.FULL, o.getTotal(), trim(reason), null);
+		notifyNewOrder(o, "Bị từ chối, đã hoàn tiền. " + trim(reason));
+	}
+
+	/**
+	 * Tin Telegram "đơn mới" khi đơn có kết quả gửi cuối cùng (đã gửi / từ chối / không rõ). Chỉ ghi vào hàng đợi
+	 * `alerts` trong transaction hiện tại, không gọi mạng; {@code AlertDispatchWorker} gửi sau.
+	 */
+	private void notifyNewOrder(Order o, String outcome) {
+		String username = users.findById(o.getUserId()).map(u -> u.getUsername()).orElse(null);
+		String serviceId = packages.findById(o.getPackageId()).map(p -> p.getPartnerServiceId()).orElse(null);
+		alerts.raise(Alert.Level.INFO, OrderNotice.CODE, OrderNotice.text(o, username, serviceId, outcome));
 	}
 
 	static Duration backoff(int attemptsDone) {
@@ -177,6 +194,7 @@ public class SubmitWorker {
 				o.setStatus(OrderStatus.NEEDS_REVIEW, now);
 				alerts.raise(Alert.Level.CRITICAL, "order_needs_review",
 						"Đơn #" + o.getId() + ": gửi bị gián đoạn, không rõ đối tác đã nhận chưa. Kiểm tra trên đối tác.");
+				notifyNewOrder(o, "KHÔNG RÕ kết quả gửi (bị gián đoạn), cần kiểm tra");
 			});
 		}
 	}

@@ -15,8 +15,9 @@ import com.viplikesub.common.Times;
 import com.viplikesub.settings.SettingsService;
 
 /**
- * Gửi cảnh báo WARN / CRITICAL chưa gửi sang Telegram, NGOÀI transaction. INFO chỉ xem trong trang Cảnh báo. Lỗi → thử lại
- * ở vòng sau, quá {@value #MAX_ATTEMPTS} lần thì bỏ qua. Chưa cấu hình Telegram → không làm gì (cảnh báo vẫn chờ).
+ * Gửi cảnh báo WARN / CRITICAL và tin "đơn mới" ({@link Alert#ORDER_NEW}) chưa gửi sang Telegram, NGOÀI transaction. Các
+ * INFO khác chỉ xem trong trang Cảnh báo. Lỗi → thử lại ở vòng sau, quá {@value #MAX_ATTEMPTS} lần thì bỏ qua. Telegram báo
+ * gửi quá nhanh (429) → dừng vòng này, không tính lần thử. Chưa cấu hình Telegram → không làm gì (cảnh báo vẫn chờ).
  */
 @Service
 public class AlertDispatchWorker {
@@ -58,11 +59,16 @@ public class AlertDispatchWorker {
 		String site = settings.get("site.name");
 		int sent = 0;
 		for (Alert a : batch) {
-			if (a.getLevel() == Alert.Level.INFO) {
+			if (a.getLevel() == Alert.Level.INFO && !Alert.ORDER_NEW.equals(a.getCode())) {
 				tx.executeWithoutResult(s -> alerts.findById(a.getId()).ifPresent(Alert::markSkipped));
 				continue;
 			}
 			TelegramSender.Result r = telegram.send(format(site, a)); // NGOÀI transaction
+			if (r.rateLimited()) {
+				tx.executeWithoutResult(s -> alerts.findById(a.getId()).ifPresent(x -> x.noteRateLimited(r.error())));
+				log.info("Telegram báo gửi quá nhanh, để vòng sau gửi tiếp");
+				break;
+			}
 			tx.executeWithoutResult(s -> alerts.findById(a.getId()).ifPresent(x -> {
 				if (r.ok()) {
 					x.markSent(Times.now());
@@ -80,7 +86,7 @@ public class AlertDispatchWorker {
 	}
 
 	static String format(String site, Alert a) {
-		String level = switch (a.getLevel()) {
+		String level = Alert.ORDER_NEW.equals(a.getCode()) ? "Đơn hàng" : switch (a.getLevel()) {
 			case CRITICAL -> "NGHIÊM TRỌNG";
 			case WARN -> "Cảnh báo";
 			case INFO -> "Thông tin";
