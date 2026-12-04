@@ -174,6 +174,7 @@
 								<param>com.viplikesub.order.ReviewService</param>
 								<param>com.viplikesub.order.Submission</param>
 								<param>com.viplikesub.order.CommentList</param>
+								<param>com.viplikesub.reseller.*</param>
 								<param>com.viplikesub.support.SupportService</param>
 								<param>com.viplikesub.support.SupportRequest</param>
 								<param>com.viplikesub.refill.RefillService</param>
@@ -188,6 +189,7 @@
 								<param>com.viplikesub.*</param>
 							</targetTests>
 							<excludedClasses>
+								<param>com.viplikesub.*Test</param>
 								<param>com.viplikesub.wallet.*Controller</param>
 								<param>com.viplikesub.wallet.*Repository</param>
 								<param>com.viplikesub.wallet.dto.*</param>

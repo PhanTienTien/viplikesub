@@ -1,10 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
-import { AdminLayout, AuthLayout, CustomerLayout, RequireAuth } from './layouts/Layouts'
+import { AdminLayout, AuthLayout, CustomerLayout, DocsLayout, RequireAuth } from './layouts/Layouts'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { WalletPage } from './pages/WalletPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { SupportPage } from './pages/SupportPage'
+import { ApiDocsPage } from './pages/ApiDocsPage'
 import { SupportRequestsPage } from './pages/admin/SupportRequestsPage'
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
 import { RefillsPage } from './pages/admin/RefillsPage'
@@ -27,6 +28,10 @@ export default function App() {
         <Route element={<AuthLayout />}>
           <Route path="/dang-nhap" element={<LoginPage />} />
           <Route path="/dang-ky" element={<RegisterPage />} />
+        </Route>
+
+        <Route element={<DocsLayout />}>
+          <Route path="/api-docs" element={<ApiDocsPage />} />
         </Route>
 
         <Route element={<RequireAuth />}>

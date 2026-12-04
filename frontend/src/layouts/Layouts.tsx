@@ -152,6 +152,9 @@ export function CustomerLayout() {
       <NavLink to="/ho-tro" className={navClass}>
         Hỗ trợ
       </NavLink>
+      <NavLink to="/api-docs" className={navClass}>
+        API
+      </NavLink>
       <NavLink to="/tai-khoan" className={navClass}>
         Tài khoản
       </NavLink>
@@ -182,6 +185,37 @@ export function CustomerLayout() {
     </>
   )
   return <Shell site={site} sidebar={<CustomerSidebar />} header={header} />
+}
+
+/** Tài liệu API xem được khi chưa đăng nhập. */
+export function DocsLayout() {
+  const { session } = useAuth()
+  return session ? <CustomerLayout /> : <PublicLayout />
+}
+
+function PublicLayout() {
+  const site = useSite()
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b border-stone-200 bg-white">
+        <div className="flex h-16 items-center justify-between gap-4 px-4 md:px-8">
+          <Brand site={site} />
+          <nav className="flex gap-1" aria-label="Tài khoản">
+            <NavLink to="/dang-nhap" state={{ from: '/api-docs' }} className={navClass}>
+              Đăng nhập
+            </NavLink>
+            <NavLink to="/dang-ky" className={navClass}>
+              Đăng ký
+            </NavLink>
+          </nav>
+        </div>
+      </header>
+      <main className="w-full min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+        <Outlet />
+      </main>
+      <Footer site={site} />
+    </div>
+  )
 }
 
 interface AdminItem {

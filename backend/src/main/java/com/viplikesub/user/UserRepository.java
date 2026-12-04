@@ -24,8 +24,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	/** Danh sách cho admin: lọc theo chuỗi (username / email) và trạng thái khoá, kèm số dư ví. */
 	@Query(value = """
-			select new com.viplikesub.user.UserRow(u.id, u.username, u.email, u.role, u.tier, u.locked, w.balance, u.createdAt)
+			select new com.viplikesub.user.UserRow(u.id, u.username, u.email, u.role, u.tier, u.locked, w.balance, u.createdAt,
+			  u.apiAllowed, k.hint)
 			from User u join com.viplikesub.wallet.Wallet w on w.userId = u.id
+			  left join com.viplikesub.reseller.ApiKey k on k.userId = u.id
 			where (:q is null or u.username like :q or u.email like :q)
 			  and (:locked is null or u.locked = :locked)
 			""", countQuery = """
