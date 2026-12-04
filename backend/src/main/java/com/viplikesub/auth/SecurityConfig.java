@@ -36,6 +36,8 @@ public class SecurityConfig {
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(a -> a
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+				// API bán lại: xác thực bằng API key trong body, kiểm ở ResellerController.
+				.requestMatchers(HttpMethod.POST, "/api/v2").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/site").permitAll()
 				.requestMatchers("/error").permitAll()
 				.requestMatchers("/api/admin/**").hasRole("ADMIN")

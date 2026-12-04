@@ -52,6 +52,10 @@ public class Order {
 	@Column(columnDefinition = "TEXT")
 	private String comments;
 
+	/** SHA-256 của request_id từ API bán lại (unique theo khách); null với đơn đặt trên web. */
+	@Column(name = "api_request_hash", length = 64)
+	private String apiRequestHash;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private OrderStatus status;
@@ -88,6 +92,10 @@ public class Order {
 		this.status = OrderStatus.QUEUED;
 		this.createdAt = now;
 		this.updatedAt = now;
+	}
+
+	void setApiRequestHash(String apiRequestHash) {
+		this.apiRequestHash = apiRequestHash;
 	}
 
 	void setStatus(OrderStatus status, LocalDateTime now) {

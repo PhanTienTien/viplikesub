@@ -99,6 +99,13 @@ public class OrderService {
 
 	@Transactional
 	public Order place(Long userId, Long packageId, String rawLink, Long quantity, String note, String comments) {
+		return place(userId, packageId, rawLink, quantity, note, comments, null);
+	}
+
+	/** apiRequestHash trùng của cùng khách → DataIntegrityViolationException, cả transaction rollback (không trừ ví). */
+	@Transactional
+	public Order place(Long userId, Long packageId, String rawLink, Long quantity, String note, String comments,
+			String apiRequestHash) {
 		// 1. Kiểm tra phía đối tác TRƯỚC khi trừ ví (không gọi mạng).
 		if (!partner.usable() || !partnerStatus.acceptsOrders()) {
 			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "maintenance", MAINTENANCE);
@@ -113,9 +120,11 @@ public class OrderService {
 
 		// 3. Một transaction: tạo đơn → trừ ví (khoá ví, chặn âm) → hàng đợi gửi.
 		var now = Times.now();
-		Order order = orders.save(new Order(userId, q.pkg().getId(), q.product().getName(), q.pkg().getName(), link,
+		Order fresh = new Order(userId, q.pkg().getId(), q.product().getName(), q.pkg().getName(), link,
 				q.quantity(), q.unitPrice(), q.total(), cleanNote, q.comments() == null ? null : CommentList.join(q.comments()),
-				now));
+				now);
+		fresh.setApiRequestHash(apiRequestHash);
+		Order order = orders.saveAndFlush(fresh);
 		wallet.apply(userId, TxType.ORDER_DEBIT, q.total().negate(), "Đặt đơn #" + order.getId(), userId,
 				order.getId(), null);
 		submissions.save(new Submission(order.getId(), now));
