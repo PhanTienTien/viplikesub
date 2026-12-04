@@ -80,6 +80,66 @@ class AlertDispatchTest extends IntegrationTest {
 	}
 
 	@Test
+	void orderNoticeIsSentInOrderOfCreation() {
+		alerts.raise(Alert.Level.INFO, Alert.ORDER_NEW, "Đơn mới #T-DISPATCH — Đã gửi");
+		alerts.raise(Alert.Level.INFO, "t_info2", "Chỉ để xem");
+		alerts.raise(Alert.Level.WARN, "t_warn2", "Số dư thấp");
+
+		assertThat(worker.runOnce()).isEqualTo(2);
+		assertThat(TELEGRAM.messages()).hasSize(2);
+		// Đúng thứ tự phát sinh, không xếp theo mức.
+		assertThat(TELEGRAM.messages().get(0)).contains("Đơn hàng").contains("Đơn mới #T-DISPATCH");
+		assertThat(TELEGRAM.messages().get(1)).contains("Cảnh báo").contains("Số dư thấp");
+		assertThat(latest(Alert.ORDER_NEW).getSentAt()).isNotNull();
+		assertThat(latest("t_info2").isSkipped()).isTrue();
+	}
+
+	@Test
+	void rateLimitStopsTheRoundWithoutCountingAnAttempt() {
+		alerts.raise(Alert.Level.WARN, "t_rl1", "a");
+		alerts.raise(Alert.Level.WARN, "t_rl2", "b");
+		TELEGRAM.respond(429, "{\"ok\":false,\"error_code\":429,\"parameters\":{\"retry_after\":5}}", 0);
+
+		assertThat(worker.runOnce()).isZero();
+		assertThat(TELEGRAM.messages()).hasSize(1); // dừng ngay sau tin bị 429
+		assertThat(latest("t_rl1").getSendAttempts()).isZero();
+		assertThat(latest("t_rl1").getSendError()).contains("429");
+		assertThat(latest("t_rl1").isSkipped()).isFalse();
+		assertThat(latest("t_rl2").getSendAttempts()).isZero();
+
+		for (int i = 0; i < AlertDispatchWorker.MAX_ATTEMPTS + 2; i++) {
+			worker.runOnce(); // 429 kéo dài cũng không làm mất tin
+		}
+		assertThat(latest("t_rl1").isSkipped()).isFalse();
+
+		TELEGRAM.reset();
+		assertThat(worker.runOnce()).isEqualTo(2);
+		assertThat(latest("t_rl1").getSentAt()).isNotNull();
+		assertThat(latest("t_rl2").getSentAt()).isNotNull();
+	}
+
+	@Test
+	void adminListCanHideOrShowOnlyOrderNotices() throws Exception {
+		alerts.raise(Alert.Level.INFO, Alert.ORDER_NEW, "Đơn mới #T-FILTER — lọc");
+		alerts.raise(Alert.Level.WARN, "t_filter", "Cảnh báo lọc");
+		String admin = adminToken();
+
+		String others = body(mvc.perform(auth(get("/api/admin/alerts").param("kind", "OTHERS").param("size", "200"), admin))
+				.andExpect(status().isOk()).andReturn());
+		assertThat(others).contains("Cảnh báo lọc").doesNotContain(Alert.ORDER_NEW);
+
+		String onlyOrders = body(mvc.perform(auth(get("/api/admin/alerts").param("kind", "ORDERS").param("size", "200"), admin))
+				.andExpect(status().isOk()).andReturn());
+		assertThat(onlyOrders).contains("Đơn mới #T-FILTER").doesNotContain("t_filter");
+
+		String all = body(mvc.perform(auth(get("/api/admin/alerts").param("size", "200"), admin))
+				.andExpect(status().isOk()).andReturn());
+		assertThat(all).contains("Đơn mới #T-FILTER").contains("Cảnh báo lọc");
+
+		mvc.perform(auth(get("/api/admin/alerts").param("kind", "XYZ"), admin)).andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void failuresAreRetriedThenSkippedAndTokenIsMasked() {
 		alerts.raise(Alert.Level.WARN, "t_fail", "x");
 		TELEGRAM.respond(500, "bad token " + FakeTelegram.TOKEN, 0);
