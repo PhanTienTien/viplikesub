@@ -130,6 +130,13 @@ def test_order_partial_refund_and_review(browser: Browser, stack) -> None:
     expect(first).to_contain_text("Đã hoàn 20đ")
     assert balance_text(customer, stack.base_url) == "99.970đ"
 
+    # Admin thấy số ban đầu, giá vốn đối tác báo và lãi = (50 − 20) − 21 = 9đ.
+    admin_go(admin, "Đơn hàng")
+    row1 = admin.locator("[data-testid^=admin-order-]", has_text=link1)
+    expect(row1.get_by_test_id("start-count")).to_have_text("ban đầu 10")
+    expect(row1.get_by_test_id("partner-charge")).to_have_text("21đ")
+    expect(row1.get_by_test_id("order-profit")).to_have_text("lãi +9đ")
+
     # 2. Đối tác trả 500 khi gửi → đơn cần kiểm tra → admin hoàn tiền (bắt buộc lý do).
     stack.control(add_status=500)
     link2 = f"https://www.tiktok.com/@e2e/video/{secrets.token_hex(4)}"

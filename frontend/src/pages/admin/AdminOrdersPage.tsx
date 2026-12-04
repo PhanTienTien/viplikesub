@@ -1,13 +1,65 @@
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminOrderApi, type AdminOrder, type OrderStatus } from '../../api/endpoints'
+import { adminOrderApi, partnerApi, type AdminOrder, type ExchangeRate, type OrderStatus } from '../../api/endpoints'
 import { Button, Card, ConfirmDialog, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
 import { td, tdNum, th } from '../../components/table'
 import { formatDate, formatUnitPrice, formatVnd } from '../../lib/format'
 import { orderStatus, refillState, submissionState } from '../../lib/labels'
 
 type Action = { kind: 'refund' | 'retry' | 'attach'; order: AdminOrder }
+
+/**
+ * Giá vốn của đơn quy ra VNĐ (chuỗi, 2 số lẻ) hoặc null nếu chưa đủ dữ liệu.
+ * `charge` là số đối tác báo theo tiền tệ của tài khoản đối tác; USD quy đổi theo tỷ giá HIỆN TẠI (không phải tỷ giá
+ * lúc đặt đơn) nên chỉ là ước tính để admin theo dõi, không dùng cho bất kỳ phép tính tiền nào.
+ */
+function chargeVnd(charge: string | null, fx: ExchangeRate | undefined): string | null {
+  if (!charge || !fx) return null
+  const c = Number(charge)
+  if (!Number.isFinite(c)) return null
+  if (fx.currency === 'VND') return c.toFixed(2)
+  const rate = fx.rate === null ? NaN : Number(fx.rate)
+  return Number.isFinite(rate) && rate > 0 ? (c * rate).toFixed(2) : null
+}
+
+/** Lãi ước tính = tiền khách trả (trừ phần đã hoàn) − giá vốn quy ra VNĐ. */
+function profitVnd(o: AdminOrder, costVnd: string | null): string | null {
+  if (costVnd === null) return null
+  const paid = Number(o.total) - Number(o.refunded ?? '0')
+  const p = paid - Number(costVnd)
+  if (!Number.isFinite(p)) return null
+  const r = p.toFixed(2)
+  return Number(r) === 0 ? '0.00' : r
+}
+
+function PartnerCharge({ order, fx }: { order: AdminOrder; fx: ExchangeRate | undefined }) {
+  if (!order.partnerCharge) return <span className="text-stone-400">—</span>
+  const usd = fx?.currency !== 'VND'
+  const cost = chargeVnd(order.partnerCharge, fx)
+  const profit = profitVnd(order, cost)
+  return (
+    <>
+      <span data-testid="partner-charge">
+        {usd ? `${order.partnerCharge.replace('.', ',')} ${fx?.currency ?? ''}`.trim() : formatVnd(order.partnerCharge)}
+      </span>
+      {usd && cost !== null ? (
+        <p className="text-xs text-stone-500" title="Ước tính theo tỷ giá hiện tại, tỷ giá lúc đặt đơn có thể khác">
+          ≈ {formatVnd(cost)}
+        </p>
+      ) : null}
+      {profit !== null ? (
+        <p
+          data-testid="order-profit"
+          className={`text-xs ${profit.startsWith('-') ? 'text-red-700' : 'text-emerald-700'}`}
+          title={usd ? 'Lãi ước tính theo tỷ giá hiện tại' : 'Lãi = tiền khách trả (trừ phần hoàn) − giá vốn'}
+        >
+          lãi {formatVnd(profit, { sign: true })}
+        </p>
+      ) : null}
+    </>
+  )
+}
 
 export function AdminOrdersPage() {
   const qc = useQueryClient()
@@ -21,6 +73,7 @@ export function AdminOrdersPage() {
 
   const filter = { status: status || undefined, q: q || undefined, page }
   const list = useQuery({ queryKey: ['admin', 'orders', filter], queryFn: () => adminOrderApi.list(filter), refetchInterval: 20_000 })
+  const fx = useQuery({ queryKey: ['admin', 'exchange-rate'], queryFn: partnerApi.exchangeRate })
 
   const run = useMutation({
     mutationFn: ({ a, reason }: { a: Action; reason: string }) => {
@@ -88,6 +141,7 @@ export function AdminOrdersPage() {
                     <th className={th}>Dịch vụ</th>
                     <th className={`${th} text-right`}>Số lượng</th>
                     <th className={`${th} text-right`}>Tiền</th>
+                    <th className={`${th} text-right`}>Giá vốn</th>
                     <th className={th}>Trạng thái</th>
                     <th className={th}>Gửi đối tác</th>
                     <th className={th}>
@@ -124,12 +178,18 @@ export function AdminOrdersPage() {
                       </td>
                       <td className={tdNum}>
                         {o.quantity.toLocaleString('vi-VN')}
+                        <p className="text-xs text-stone-500" data-testid="start-count">
+                          ban đầu {o.startCount !== null ? o.startCount.toLocaleString('vi-VN') : '—'}
+                        </p>
                         {o.remains !== null ? <p className="text-xs text-stone-500">còn {o.remains.toLocaleString('vi-VN')}</p> : null}
                       </td>
                       <td className={tdNum}>
                         {formatVnd(o.total)}
                         <p className="text-xs text-stone-500">{formatUnitPrice(o.unitPrice)}</p>
                         {o.refunded ? <p className="text-xs text-emerald-700">hoàn {formatVnd(o.refunded)}</p> : null}
+                      </td>
+                      <td className={tdNum}>
+                        <PartnerCharge order={o} fx={fx.data} />
                       </td>
                       <td className={td}>
                         <Status tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Status>
