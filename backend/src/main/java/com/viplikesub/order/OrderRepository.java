@@ -22,6 +22,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
 	Page<Order> findByUserIdAndStatusNot(Long userId, OrderStatus status, Pageable pageable);
 
+	Optional<Order> findByUserIdAndApiRequestHash(Long userId, String apiRequestHash);
+
 	Optional<Order> findByIdAndUserId(Long id, Long userId);
 
 	long countByStatus(OrderStatus status);

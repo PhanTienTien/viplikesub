@@ -39,6 +39,10 @@ public class User {
 	@Column(nullable = false)
 	private boolean locked;
 
+	/** Admin cấp quyền dùng API bán lại. */
+	@Column(name = "api_allowed", nullable = false)
+	private boolean apiAllowed;
+
 	/** Tăng mỗi khi đổi mật khẩu hoặc bị khoá: mọi token cũ mất hiệu lực. */
 	@Column(name = "token_version", nullable = false)
 	private int tokenVersion;
@@ -104,6 +108,14 @@ public class User {
 
 	public void setLocked(boolean locked) {
 		this.locked = locked;
+	}
+
+	public boolean isApiAllowed() {
+		return apiAllowed;
+	}
+
+	public void setApiAllowed(boolean apiAllowed) {
+		this.apiAllowed = apiAllowed;
 	}
 
 	public int getTokenVersion() {

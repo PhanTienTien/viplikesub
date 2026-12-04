@@ -75,6 +75,8 @@ export interface AdminUser {
   locked: boolean
   balance: Money
   createdAt: string
+  apiAllowed: boolean
+  apiKeyHint: string | null
 }
 
 export interface BankInfo {
@@ -548,6 +550,28 @@ export interface SiteSettings {
   defaultMarginPercent: string
   favoriteAmountPerSlot: string
   favoriteFreeSlots: number
+}
+
+// ---- API bán lại ----
+
+export interface ApiKeyView {
+  enabled: boolean
+  allowed: boolean
+  hint: string | null
+  createdAt: string | null
+}
+
+export const apiKeyApi = {
+  view: () => api<ApiKeyView>('GET', '/api/me/api-key'),
+  generate: () => api<{ key: string }>('POST', '/api/me/api-key'),
+  revoke: () => api<void>('DELETE', '/api/me/api-key'),
+}
+
+export const adminResellerApi = {
+  get: () => api<{ enabled: boolean }>('GET', '/api/admin/reseller'),
+  set: (value: boolean, reason: string) => api<{ enabled: boolean }>('PUT', '/api/admin/reseller', { body: { value, reason } }),
+  access: (id: number, value: boolean, reason: string) => api<void>('PUT', `/api/admin/reseller/users/${id}/access`, { body: { value, reason } }),
+  revokeKey: (id: number, reason: string) => api<void>('POST', `/api/admin/reseller/users/${id}/revoke-key`, { body: { reason } }),
 }
 
 export const siteApi = {

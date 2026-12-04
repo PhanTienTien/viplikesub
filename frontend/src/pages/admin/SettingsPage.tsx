@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { opsApi, type SiteSettings } from '../../api/endpoints'
-import { Button, Card, ErrorNote, Field, PageTitle, Status } from '../../components/ui'
+import { adminResellerApi, opsApi, type SiteSettings } from '../../api/endpoints'
+import { Button, Card, ConfirmDialog, ErrorNote, Field, PageTitle, Status } from '../../components/ui'
 import { fieldError } from '../../components/table'
 
 export function SettingsPage() {
@@ -11,7 +11,54 @@ export function SettingsPage() {
       <PageTitle sub="Token Telegram và key đối tác chỉ nằm trong biến môi trường máy chủ, không sửa ở đây">Cài đặt</PageTitle>
       <ErrorNote error={q.error} />
       {q.data ? <SettingsForm initial={q.data.settings} telegramConfigured={q.data.telegramConfigured} /> : null}
+      <ResellerCard />
     </>
+  )
+}
+
+function ResellerCard() {
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const q = useQuery({ queryKey: ['admin', 'reseller'], queryFn: adminResellerApi.get })
+  const enabled = q.data?.enabled ?? false
+  const set = useMutation({
+    mutationFn: (reason: string) => adminResellerApi.set(!enabled, reason),
+    onSuccess: () => setOpen(false),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin', 'reseller'] }),
+  })
+  return (
+    <Card title="API bán lại" className="mt-4">
+      <ErrorNote error={q.error} />
+      {q.data ? (
+        <div className="flex flex-col items-start gap-3 text-sm" data-testid="reseller-card">
+          {enabled ? <Status tone="success">Đang bật</Status> : <Status tone="neutral">Đang tắt</Status>}
+          <p className="text-stone-500">Chỉ khách được cấp quyền ở trang Người dùng mới tạo được key. Giá theo cấp của khách.</p>
+          <p className="text-stone-500">Giả định chưa xác nhận: rate smm17 là USD / 1000. Chỉ bật sau khi đã đối chiếu tiền thật ở CP7, nếu sai có thể bán lỗ.</p>
+          <Button
+            type="button"
+            variant={enabled ? 'danger' : 'secondary'}
+            onClick={() => {
+              set.reset()
+              setOpen(true)
+            }}
+          >
+            {enabled ? 'Tắt API' : 'Bật API'}
+          </Button>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={open}
+        title={enabled ? 'Tắt API bán lại' : 'Bật API bán lại'}
+        description={enabled ? 'Mọi lời gọi API bị từ chối ngay. Đơn đã nhận vẫn chạy bình thường.' : 'Khách có key sẽ đặt được đơn tự động. Chỉ bật khi đã đối chiếu giá vốn ở CP7.'}
+        confirmLabel={enabled ? 'Tắt API' : 'Bật API'}
+        danger={enabled}
+        requireReason
+        pending={set.isPending}
+        error={set.error}
+        onConfirm={(reason) => set.mutate(reason)}
+        onClose={() => setOpen(false)}
+      />
+    </Card>
   )
 }
 
