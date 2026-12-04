@@ -12,13 +12,28 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.viplikesub.FakeSmm17;
 import com.viplikesub.FakeSmm17.Response;
 import com.viplikesub.OrderIntegrationTest;
+import com.viplikesub.alert.Alert;
+import com.viplikesub.alert.AlertRepository;
 
 /** Mọi nhánh phân loại kết quả gửi + chống gửi trùng. */
 class SubmitWorkerTest extends OrderIntegrationTest {
+
+	@Autowired
+	AlertRepository alertRepo;
+
+	/** Tin Telegram "đơn mới" của đúng đơn này. */
+	private List<String> notices(Order o) {
+		return alertRepo.findByCodeOrderByIdAsc(Alert.ORDER_NEW).stream()
+				.filter(a -> a.getLevel() == Alert.Level.INFO)
+				.map(Alert::getMessage)
+				.filter(m -> m.startsWith("Đơn mới #" + o.getId() + " "))
+				.toList();
+	}
 
 	@Test
 	void sentStoresPartnerIdAndSendsOnlyAllowedParams() throws Exception {
@@ -42,6 +57,18 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 
 		submitWorker.runOnce(); // không gửi lại
 		assertThat(FAKE.addRequests(link)).hasSize(1);
+
+		// Đúng 1 tin "đơn mới" với đủ thông tin cho admin.
+		Order saved = order(o);
+		assertThat(notices(o)).singleElement().satisfies(m -> assertThat(m)
+				.contains("Đã gửi, mã smm17 " + s.getPartnerOrderId())
+				.contains("Khách: " + r.customer().username())
+				.contains("dịch vụ smm17 " + r.pkg().getPartnerServiceId())
+				.contains("Link: " + link)
+				.contains("Số lượng: 1.000")
+				.contains("Tiền: " + OrderNotice.vnd(saved.getTotal()))
+				.contains("Ghi chú khách: GHI-CHU-BI-MAT")
+				.doesNotContain("qua API bán lại"));
 	}
 
 	@Test
@@ -56,6 +83,8 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 		assertThat(submission(o).getLastError()).contains("Link is invalid").doesNotContain(FakeSmm17.KEY);
 		assertThat(balance(r.customer())).isEqualByComparingTo("100000");
 		assertThat(refunds.findByOrderId(o.getId()).orElseThrow().getKind()).isEqualTo(OrderRefund.Kind.FULL);
+		assertThat(notices(o)).singleElement().satisfies(m -> assertThat(m)
+				.contains("Bị từ chối, đã hoàn tiền").contains("Link is invalid").doesNotContain(FakeSmm17.KEY));
 	}
 
 	@Test
@@ -71,6 +100,7 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 		assertThat(s.getState()).isEqualTo(SubmissionState.RETRY_WAIT);
 		assertThat(s.getNextAttemptAt()).isAfter(before.plusSeconds(25)); // 30 giây
 		assertThat(order(o).getStatus()).isEqualTo(OrderStatus.QUEUED);
+		assertThat(notices(o)).isEmpty(); // lỗi tạm: chưa có kết quả cuối → chưa báo
 
 		submitWorker.runOnce(); // chưa tới hạn → không gửi
 		assertThat(FAKE.addRequests(link)).hasSize(1);
@@ -83,6 +113,8 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 		assertThat(submission(o).getAttempts()).isEqualTo(5);
 		assertThat(order(o).getStatus()).isEqualTo(OrderStatus.REJECTED);
 		assertThat(balance(r.customer())).isEqualByComparingTo("100000");
+		assertThat(notices(o)).singleElement().satisfies(m -> assertThat(m)
+				.contains("Bị từ chối, đã hoàn tiền").contains("Không gửi được sau 5 lần"));
 
 		makeRetryDue(o);
 		submitWorker.runOnce();
@@ -123,6 +155,7 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 		assertThat(submission(o).getState()).isEqualTo(SubmissionState.UNKNOWN);
 		assertThat(balance(r.customer())).isEqualByComparingTo("99950.00"); // không tự hoàn
 		assertThat(refunds.existsByOrderId(o.getId())).isFalse();
+		assertThat(notices(o)).singleElement().satisfies(m -> assertThat(m).contains("KHÔNG RÕ kết quả gửi, cần kiểm tra"));
 
 		FAKE.reset();
 		makeRetryDue(o);
@@ -174,6 +207,7 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 		assertThat(submission(o).getState()).isEqualTo(SubmissionState.UNKNOWN);
 		assertThat(order(o).getStatus()).isEqualTo(OrderStatus.NEEDS_REVIEW);
 		assertThat(FAKE.addRequests(link)).isEmpty();
+		assertThat(notices(o)).singleElement().satisfies(m -> assertThat(m).contains("bị gián đoạn"));
 	}
 
 	/** 2 worker chạy song song trên cùng hàng đợi: mỗi đơn chỉ được gửi đúng 1 lần. */
@@ -210,6 +244,7 @@ class SubmitWorkerTest extends OrderIntegrationTest {
 		for (int i = 0; i < links.size(); i++) {
 			assertThat(FAKE.addRequests(links.get(i))).as("số lần gửi đơn %d", i).hasSize(1);
 			assertThat(order(placed.get(i)).getStatus()).isEqualTo(OrderStatus.PROCESSING);
+			assertThat(notices(placed.get(i))).as("số tin đơn mới của đơn %d", i).hasSize(1);
 		}
 	}
 }

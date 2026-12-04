@@ -10,11 +10,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.viplikesub.OrderIntegrationTest;
+import com.viplikesub.alert.Alert;
+import com.viplikesub.alert.AlertRepository;
 import com.viplikesub.common.ApiException;
 
 class CustomCommentsTest extends OrderIntegrationTest {
+
+	@Autowired
+	AlertRepository alertRepo;
+
 
 	/** rate 2500 → 2,5đ × 1,3 = 3,25đ / bình luận; min 2, max 5. */
 	private Ready cc(String funds) throws Exception {
@@ -51,6 +58,11 @@ class CustomCommentsTest extends OrderIntegrationTest {
 				.containsEntry("comments", "Hay quá!\nCảm ơn shop\nỦng hộ 👍");
 		assertThat(req.getFirst().values()).noneMatch(v -> v.contains("GHI-CHU-RIENG"));
 		assertThat(order(o).getStatus()).isEqualTo(OrderStatus.PROCESSING);
+
+		// Tin Telegram chỉ ghi số dòng bình luận, không chép nguyên văn.
+		assertThat(alertRepo.findByCodeOrderByIdAsc(Alert.ORDER_NEW)).map(Alert::getMessage)
+				.filteredOn(m -> m.startsWith("Đơn mới #" + o.getId() + " "))
+				.singleElement().satisfies(m -> assertThat(m).contains("Bình luận: 3 dòng").doesNotContain("Cảm ơn shop"));
 	}
 
 	@Test

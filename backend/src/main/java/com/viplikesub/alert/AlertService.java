@@ -29,11 +29,24 @@ public class AlertService {
 	public void raise(Alert.Level level, String code, String message) {
 		String m = message.length() > MAX ? message.substring(0, MAX - 1) + "…" : message;
 		repo.save(new Alert(level, code, m, Times.now()));
-		log.warn("[ALERT {}] {}: {}", level, code, m);
+		if (level == Alert.Level.INFO) {
+			log.info("[ALERT {}] {}: {}", level, code, m);
+		} else {
+			log.warn("[ALERT {}] {}: {}", level, code, m);
+		}
+	}
+
+	/** Lọc cho trang Cảnh báo: tất cả, chỉ tin "đơn mới", hoặc mọi thứ trừ tin "đơn mới". */
+	public enum Kind {
+		ALL, ORDERS, OTHERS
 	}
 
 	@Transactional(readOnly = true)
-	public Page<Alert> list(Pageable pageable) {
-		return repo.findAll(pageable);
+	public Page<Alert> list(Kind kind, Pageable pageable) {
+		return switch (kind) {
+			case ALL -> repo.findAll(pageable);
+			case ORDERS -> repo.findByCode(Alert.ORDER_NEW, pageable);
+			case OTHERS -> repo.findByCodeNot(Alert.ORDER_NEW, pageable);
+		};
 	}
 }

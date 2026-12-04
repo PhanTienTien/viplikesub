@@ -269,6 +269,10 @@ export interface PackageInput {
   tierPrices: Partial<Record<Tier, string>>
 }
 
+/** Mã tin Telegram "đơn mới" (mức INFO nhưng vẫn gửi Telegram). */
+export const ORDER_NEW_CODE = 'order_new'
+export type AlertKind = 'ALL' | 'ORDERS' | 'OTHERS'
+
 export interface AlertItem {
   id: number
   level: 'INFO' | 'WARN' | 'CRITICAL'
@@ -290,7 +294,8 @@ export const partnerApi = {
   /** unitPrices: giá bán MỖI LƯỢT admin sửa tay theo mã dịch vụ; dịch vụ không có trong map dùng giá theo % lãi. */
   importServices: (serviceIds: string[], categoryId: number, marginPercent: string, allowDuplicate: boolean, unitPrices: Record<string, string> = {}) =>
     api<ImportResult>('POST', '/api/admin/partner/services/import', { body: { serviceIds, categoryId, marginPercent, allowDuplicate, unitPrices } }),
-  alerts: (page: number) => api<Page<AlertItem>>('GET', '/api/admin/alerts', { query: { page, size: 30 } }),
+  /** kind: OTHERS = ẩn tin đơn mới, ORDERS = chỉ tin đơn mới, ALL = tất cả. */
+  alerts: (page: number, kind: AlertKind = 'ALL') => api<Page<AlertItem>>('GET', '/api/admin/alerts', { query: { page, size: 30, kind } }),
 }
 
 export const catalogApi = {
