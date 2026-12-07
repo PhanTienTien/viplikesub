@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, meApi, type Profile } from '../api/endpoints'
 import { useAuth } from '../auth/useAuth'
-import { Button, Card, ErrorNote, Field, PageTitle } from '../components/ui'
-import { fieldError } from '../components/table'
+import { Button, Card, Empty, ErrorNote, Field, PageTitle, Pagination, Status } from '../components/ui'
+import { fieldError, td, th } from '../components/table'
 import { formatDate } from '../lib/format'
 import { tierLabel } from '../lib/labels'
 
@@ -15,7 +15,52 @@ export function AccountPage() {
         <ProfileCard />
         <PasswordCard />
       </div>
+      <LoginHistoryCard />
     </>
+  )
+}
+
+function LoginHistoryCard() {
+  const [page, setPage] = useState(0)
+  const list = useQuery({ queryKey: ['me', 'logins', page], queryFn: () => meApi.logins(page) })
+  return (
+    <Card title="Lịch sử đăng nhập" className="mt-4">
+      <p className="mb-3 text-sm text-stone-500">Các lần đăng nhập thành công trong 90 ngày gần nhất. Thấy lạ thì đổi mật khẩu ngay.</p>
+      <ErrorNote error={list.error} />
+      {list.data && list.data.items.length === 0 ? <Empty>Chưa có lần đăng nhập nào</Empty> : null}
+      {list.data && list.data.items.length > 0 ? (
+        <>
+          <div className="-mx-4 overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b border-stone-200">
+                <tr>
+                  <th className={th}>Thời gian</th>
+                  <th className={th}>IP</th>
+                  <th className={th}>Thiết bị</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100" data-testid="my-logins">
+                {list.data.items.map((l) => (
+                  <tr key={l.id}>
+                    <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>
+                      {formatDate(l.createdAt)}
+                      {l.kind === 'REGISTER' ? (
+                        <span className="ml-2">
+                          <Status tone="neutral">Đăng ký</Status>
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className={`${td} whitespace-nowrap tabular-nums`}>{l.ip ?? '—'}</td>
+                    <td className={td}>{l.device}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage} />
+        </>
+      ) : null}
+    </Card>
   )
 }
 

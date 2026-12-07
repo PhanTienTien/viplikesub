@@ -108,3 +108,35 @@ def test_customer_cannot_open_admin(browser: Browser, stack) -> None:
     expect(page).to_have_url(re.compile(r"/dich-vu$"))
     expect(page.get_by_role("link", name="Quản trị")).to_have_count(0)
     ctx.close()
+
+
+def test_login_history(browser: Browser, stack) -> None:
+    """Đăng ký + đăng nhập thành công được ghi lại; khách xem của mình, admin xem và lọc theo tên."""
+    reg_ctx, cust_ctx, admin_ctx = browser.new_context(), browser.new_context(), browser.new_context()
+    username, password = register(reg_ctx.new_page(), stack.base_url)
+
+    customer = cust_ctx.new_page()
+    login(customer, stack.base_url, username, "sai-mat-khau-1")  # sai mật khẩu: không ghi
+    expect(customer.get_by_text("Sai tên đăng nhập hoặc mật khẩu")).to_be_visible()
+    login(customer, stack.base_url, username, password)
+    expect(customer).to_have_url(re.compile(r"/dich-vu$"))
+    customer.goto(f"{stack.base_url}/tai-khoan")
+    rows = customer.get_by_test_id("my-logins").locator("tr")
+    expect(rows).to_have_count(2)  # 1 lần đăng nhập + 1 lần đăng ký
+    expect(rows.first).to_contain_text("Chrome")
+    expect(rows.first).not_to_contain_text("Đăng ký")
+    expect(rows.nth(1)).to_contain_text("Đăng ký")
+
+    admin = admin_ctx.new_page()
+    login(admin, stack.base_url, stack.admin_username, stack.admin_password)
+    expect(admin).to_have_url(re.compile(r"/admin"))
+    admin.goto(f"{stack.base_url}/admin/nguoi-dung")
+    admin.get_by_test_id(f"user-row-{username}").get_by_role("button", name="Đăng nhập").click()
+    expect(admin).to_have_url(re.compile(r"/admin/lich-su-dang-nhap\?q="))
+    admin_rows = admin.get_by_test_id("admin-logins").locator("tr")
+    expect(admin_rows).to_have_count(2)
+    expect(admin_rows.first).to_contain_text(username)
+    expect(admin_rows.first).to_contain_text("Chrome")
+
+    for c in (reg_ctx, cust_ctx, admin_ctx):
+        c.close()

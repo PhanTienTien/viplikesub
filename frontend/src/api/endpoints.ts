@@ -102,7 +102,25 @@ export interface FavoritesView {
   freeSlots: number
 }
 
+export type LoginKind = 'LOGIN' | 'REGISTER'
+
+/** Một lần đăng nhập thành công (hoặc đăng ký) của chính khách. */
+export interface MyLogin {
+  id: number
+  kind: LoginKind
+  ip: string | null
+  device: string
+  createdAt: string
+}
+
+export interface AdminLogin extends MyLogin {
+  userId: number
+  username: string
+  userAgent: string | null
+}
+
 export const meApi = {
+  logins: (page: number) => api<Page<MyLogin>>('GET', '/api/me/logins', { query: { page, size: 20 } }),
   profile: () => api<Profile>('GET', '/api/me'),
   favorites: () => api<FavoritesView>('GET', '/api/me/favorites'),
   addFavorite: (packageId: number) => api<void>('PUT', `/api/me/favorites/${packageId}`),
@@ -128,6 +146,8 @@ export interface TopupFilter {
 }
 
 export const adminApi = {
+  /** q: tên đăng nhập (chứa) hoặc IP (bắt đầu bằng); rỗng = tất cả. */
+  logins: (q: string, page: number) => api<Page<AdminLogin>>('GET', '/api/admin/logins', { query: { q: q || undefined, page, size: 30 } }),
   users: (f: UserFilter) => api<Page<AdminUser>>('GET', '/api/admin/users', { query: { ...f, size: 20 } }),
   lock: (id: number, reason: string) => api<void>('POST', `/api/admin/users/${id}/lock`, { body: { reason } }),
   unlock: (id: number, reason: string) => api<void>('POST', `/api/admin/users/${id}/unlock`, { body: { reason } }),

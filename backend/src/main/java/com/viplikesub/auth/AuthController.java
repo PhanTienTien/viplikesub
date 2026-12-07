@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.viplikesub.user.Role;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -53,13 +54,14 @@ public class AuthController {
 
 	@PostMapping("/api/auth/register")
 	@ResponseStatus(HttpStatus.CREATED)
-	public SessionResponse register(@Valid @RequestBody RegisterRequest req) {
-		return SessionResponse.of(auth.register(req.username(), req.email(), req.password()));
+	public SessionResponse register(@Valid @RequestBody RegisterRequest req, HttpServletRequest http) {
+		return SessionResponse.of(
+				auth.register(req.username(), req.email(), req.password(), LoginHistoryService.Client.of(http)));
 	}
 
 	@PostMapping("/api/auth/login")
-	public SessionResponse login(@Valid @RequestBody LoginRequest req) {
-		return SessionResponse.of(auth.login(req.identifier(), req.password()));
+	public SessionResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+		return SessionResponse.of(auth.login(req.identifier(), req.password(), LoginHistoryService.Client.of(http)));
 	}
 
 	@PostMapping("/api/me/password")

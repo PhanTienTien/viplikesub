@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminApi, adminResellerApi, type AdminUser, type Tier } from '../../api/endpoints'
 import { Button, Card, ConfirmDialog, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../../components/ui'
@@ -17,6 +18,7 @@ type Action =
 
 export function UsersPage() {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [locked, setLocked] = useState<'' | 'true' | 'false'>('')
@@ -136,6 +138,9 @@ export function UsersPage() {
                       <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>{formatDate(u.createdAt)}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>
                         <div className="flex justify-end gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => navigate(`/admin/lich-su-dang-nhap?q=${encodeURIComponent(u.username)}`)}>
+                            Đăng nhập
+                          </Button>
                           {u.role !== 'ADMIN' ? (
                             <Button size="sm" variant="ghost" onClick={() => open({ kind: 'tier', user: u })}>
                               Cấp

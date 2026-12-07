@@ -20,6 +20,7 @@ import { CategoriesPage } from './pages/admin/CategoriesPage'
 import { PartnerServicesPage } from './pages/admin/PartnerServicesPage'
 import { PartnerPage } from './pages/admin/PartnerPage'
 import { AlertsPage } from './pages/admin/AlertsPage'
+import { LoginHistoryPage } from './pages/admin/LoginHistoryPage'
 
 export default function App() {
   return (
@@ -60,6 +61,7 @@ export default function App() {
             <Route path="dich-vu-doi-tac" element={<PartnerServicesPage />} />
             <Route path="doi-tac" element={<PartnerPage />} />
             <Route path="canh-bao" element={<AlertsPage />} />
+            <Route path="lich-su-dang-nhap" element={<LoginHistoryPage />} />
           </Route>
         </Route>
 
