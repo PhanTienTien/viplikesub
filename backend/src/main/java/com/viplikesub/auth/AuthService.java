@@ -25,12 +25,15 @@ public class AuthService {
 	private final WalletService wallets;
 	private final PasswordEncoder encoder;
 	private final JwtService jwt;
+	private final LoginHistoryService history;
 
-	public AuthService(UserRepository users, WalletService wallets, PasswordEncoder encoder, JwtService jwt) {
+	public AuthService(UserRepository users, WalletService wallets, PasswordEncoder encoder, JwtService jwt,
+			LoginHistoryService history) {
 		this.users = users;
 		this.wallets = wallets;
 		this.encoder = encoder;
 		this.jwt = jwt;
+		this.history = history;
 	}
 
 	public record Session(String token, User user) {
@@ -41,7 +44,7 @@ public class AuthService {
 	}
 
 	@Transactional
-	public Session register(String username, String email, String password) {
+	public Session register(String username, String email, String password, LoginHistoryService.Client client) {
 		String u = normalize(username);
 		String e = normalize(email);
 		Map<String, String> taken = new LinkedHashMap<>();
@@ -56,11 +59,13 @@ public class AuthService {
 		}
 		User user = users.save(new User(u, e, encoder.encode(password), Role.CUSTOMER, Times.now()));
 		wallets.createWallet(user.getId());
+		history.record(user.getId(), LoginHistory.Kind.REGISTER, client);
 		return new Session(jwt.issue(user), user);
 	}
 
-	@Transactional(readOnly = true)
-	public Session login(String identifier, String password) {
+	/** Chỉ lần thành công được ghi lịch sử (sai mật khẩu / bị khoá thì không). */
+	@Transactional
+	public Session login(String identifier, String password, LoginHistoryService.Client client) {
 		String id = normalize(identifier);
 		User user = (id.contains("@") ? users.findByEmail(id) : users.findByUsername(id)).orElse(null);
 		if (user == null || !encoder.matches(password, user.getPasswordHash())) {
@@ -69,6 +74,7 @@ public class AuthService {
 		if (user.isLocked()) {
 			throw ApiException.forbidden("account_locked", "Tài khoản đã bị khoá");
 		}
+		history.record(user.getId(), LoginHistory.Kind.LOGIN, client);
 		return new Session(jwt.issue(user), user);
 	}
 

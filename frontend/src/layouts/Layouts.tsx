@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FolderTree,
   Gauge,
+  History,
   Landmark,
   LayoutList,
   LifeBuoy,
@@ -252,6 +253,7 @@ const ADMIN_GROUPS: { title: string; items: AdminItem[] }[] = [
     title: 'Hệ thống',
     items: [
       { to: '/admin/canh-bao', label: 'Cảnh báo', icon: Bell },
+      { to: '/admin/lich-su-dang-nhap', label: 'Lịch sử đăng nhập', icon: History },
       { to: '/admin/cai-dat', label: 'Cài đặt', icon: Settings },
       { to: '/admin/ngan-hang', label: 'Ngân hàng', icon: Landmark },
     ],
