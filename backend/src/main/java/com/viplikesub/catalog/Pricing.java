@@ -5,13 +5,13 @@ import java.math.RoundingMode;
 import java.util.Collection;
 
 /**
- * Quy tắc giá. {@code rate} của smm17 là giá theo tiền tệ đối tác (USD) cho {@value #RATE_PER} đơn vị; GIẢ ĐỊNH này còn
- * phải đối chiếu với {@code charge} của đơn thật ở CP7. {@code vndPer} = 1 đơn vị tiền tệ đối tác đổi ra bao nhiêu VNĐ.
+ * Quy tắc giá. {@code rate} của smm17 là giá theo tiền tệ đối tác (USD) cho {@value #RATE_PER} đơn vị. Đã xác nhận ở CP7
+ * (2026-12-07) bằng 2 đơn thật: {@code charge} = rate × quantity / 1000 (dịch vụ 1429 và 1664). {@code vndPer} = 1 đơn vị tiền tệ đối tác đổi ra bao nhiêu VNĐ.
  * Giá bán lưu THEO ĐƠN VỊ; làm tròn LÊN 0,01đ, không bao giờ làm tròn lên 1đ.
  */
 public final class Pricing {
 
-	/** rate của smm17 tính trên 1000 đơn vị (giả định). */
+	/** rate của smm17 tính trên 1000 đơn vị (đã xác nhận bằng đơn thật ở CP7). */
 	public static final int RATE_PER = 1000;
 	public static final int SELL_SCALE = 2;
 	public static final int COST_SCALE = 9;

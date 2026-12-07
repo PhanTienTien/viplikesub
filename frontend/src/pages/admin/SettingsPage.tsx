@@ -33,7 +33,6 @@ function ResellerCard() {
         <div className="flex flex-col items-start gap-3 text-sm" data-testid="reseller-card">
           {enabled ? <Status tone="success">Đang bật</Status> : <Status tone="neutral">Đang tắt</Status>}
           <p className="text-stone-500">Chỉ khách được cấp quyền ở trang Người dùng mới tạo được key. Giá theo cấp của khách.</p>
-          <p className="text-stone-500">Giả định chưa xác nhận: rate smm17 là USD / 1000. Chỉ bật sau khi đã đối chiếu tiền thật ở CP7, nếu sai có thể bán lỗ.</p>
           <Button
             type="button"
             variant={enabled ? 'danger' : 'secondary'}
@@ -49,7 +48,7 @@ function ResellerCard() {
       <ConfirmDialog
         open={open}
         title={enabled ? 'Tắt API bán lại' : 'Bật API bán lại'}
-        description={enabled ? 'Mọi lời gọi API bị từ chối ngay. Đơn đã nhận vẫn chạy bình thường.' : 'Khách có key sẽ đặt được đơn tự động. Chỉ bật khi đã đối chiếu giá vốn ở CP7.'}
+        description={enabled ? 'Mọi lời gọi API bị từ chối ngay. Đơn đã nhận vẫn chạy bình thường.' : 'Khách có key sẽ đặt được đơn tự động.'}
         confirmLabel={enabled ? 'Tắt API' : 'Bật API'}
         danger={enabled}
         requireReason

@@ -58,7 +58,7 @@ export function PartnerPage() {
               </dd>
             </dl>
             <p className="mt-3 text-sm text-stone-500">
-              Tự tải mỗi 24 giờ. Tải lỗi hoặc rỗng thì không gỡ dịch vụ nào. Giả định: rate của đối tác là giá theo tiền tệ đối tác cho {s.ratePer} đơn vị.
+              Tự tải mỗi 24 giờ. Tải lỗi hoặc rỗng thì không gỡ dịch vụ nào. rate của đối tác là giá theo tiền tệ đối tác cho {s.ratePer} đơn vị (đã đối chiếu bằng đơn thật ngày 07/12/2026).
             </p>
             <ErrorNote error={refresh.error} />
           </Card>
