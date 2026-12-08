@@ -8,10 +8,12 @@ import { PlatformIcon } from '../components/PlatformIcon'
 import { Button, Empty, ErrorNote, Field, Modal, Money, PageTitle, Receipt, Select, TextArea } from '../components/ui'
 import { fieldError } from '../components/table'
 import { formatUnitPrice, formatUnitWithThousand, formatVnd, per1000 } from '../lib/format'
+import { isFacebookShareLink, linkGuide, normalizeYoutube } from '../lib/links'
 
 interface Picked {
   product: ShopProduct
   pkg: ShopPackage
+  platform: string
 }
 
 const PRICE_HELP = 'Giá cho 1000 lượt, làm tròn để dễ so sánh. Tiền thật tính theo giá từng lượt × số lượng'
@@ -269,7 +271,7 @@ export function ServicesPage() {
                       <span className="hidden text-right text-sm text-stone-700 tabular-nums md:block">{k.minQty.toLocaleString('vi-VN')}</span>
                       <span className="hidden text-right text-sm text-stone-700 tabular-nums md:block">{k.maxQty.toLocaleString('vi-VN')}</span>
                       <div className="row-span-1 flex flex-col items-end gap-1 md:block md:text-right">
-                        <Button size="sm" onClick={() => setPicked({ product: p, pkg: k })}>
+                        <Button size="sm" onClick={() => setPicked({ product: p, pkg: k, platform: c.platform })}>
                           Đặt đơn
                         </Button>
                         <span className="text-xs text-stone-500 tabular-nums md:hidden">
@@ -303,7 +305,7 @@ function useDebounced<T>(value: T, ms: number): T {
 
 function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void }) {
   const qc = useQueryClient()
-  const { pkg, product } = picked
+  const { pkg, product, platform } = picked
   const [link, setLink] = useState('')
   const [quantity, setQuantity] = useState(String(pkg.minQty))
   const [note, setNote] = useState('')
@@ -356,6 +358,9 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
   }
 
   const err = place.error
+  const guide = linkGuide(platform)
+  const youtube = normalizeYoutube(link)
+  const linkTrim = link.trim()
   const hasField = ['link', 'quantity', 'note', 'packageId', 'comments'].some((f) => fieldError(err, f))
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
@@ -365,7 +370,27 @@ function OrderForm({ picked, onClose }: { picked: Picked; onClose: () => void })
           {pkg.name} · <Money>{formatUnitWithThousand(pkg.unitPrice)}</Money>
         </p>
       </div>
-      <Field label="Link" placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} error={fieldError(err, 'link')} required />
+      <div className="flex flex-col gap-1">
+        <Field
+          label="Link"
+          placeholder={guide.example}
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          error={fieldError(err, 'link')}
+          hint={`${guide.hint}. VD: ${guide.example}`}
+          required
+        />
+        {youtube && youtube !== linkTrim ? (
+          <p className="text-sm break-all text-stone-600" data-testid="link-normalized">
+            Link sẽ gửi: <span className="font-medium text-stone-900">{youtube}</span>
+          </p>
+        ) : null}
+        {isFacebookShareLink(link) ? (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 ring-inset" data-testid="link-share-warning">
+            Đây là link chia sẻ Facebook. Nên mở link này, rồi copy link trên thanh địa chỉ (dạng facebook.com/reel/… hoặc facebook.com/…/videos/…) để đơn chạy chính xác.
+          </p>
+        ) : null}
+      </div>
       {cc ? (
         <>
           <TextArea label="Bình luận (mỗi dòng 1 bình luận)" value={comments} onChange={setComments} error={fieldError(err, 'comments')} />
