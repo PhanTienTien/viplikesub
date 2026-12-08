@@ -70,6 +70,11 @@ good | sed 's#^DB_URL=.*#DB_URL=jdbc:mysql://10.0.0.5:3306/x#' | expect db_url 1
 good | sed 's/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/' | expect localhost 1 "tên miền thật"
 good | sed 's/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/' | expect localhost_allowed 0 "chỉ dùng để thử" --allow-local
 good | sed 's/^SITE_DOMAIN=.*/SITE_DOMAIN=example.com/' | expect example 1 "example.com"
+good | sed 's/^ACME_EMAIL=.*/ACME_EMAIL=/' | expect acme_empty 1 "thiếu ACME_EMAIL"
+good | sed '/^ACME_EMAIL=/d' | expect acme_missing 1 "thiếu ACME_EMAIL"
+good | sed '/^ACME_EMAIL=/d; s/^SITE_DOMAIN=.*/SITE_DOMAIN=localhost/' | expect acme_missing_local 1 "thiếu ACME_EMAIL" --allow-local
+good | sed 's/^ACME_EMAIL=.*/ACME_EMAIL=admin@example.com/' | expect acme_sample 1 "ACME_EMAIL vẫn là địa chỉ mẫu"
+good | sed 's/^ACME_EMAIL=.*/ACME_EMAIL=ops likenhanh.vn/' | expect acme_invalid 1 "ACME_EMAIL không phải địa chỉ email"
 good | sed 's/$/\r/' | expect crlf 0 "ĐẠT"
 
 if [ "$fail" -ne 0 ]; then echo "CÓ TEST HỎNG"; exit 1; fi

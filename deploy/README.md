@@ -15,7 +15,7 @@ Compose gồm đúng 4 service: **caddy** (HTTPS, cổng 80/443) → **frontend*
 ```bash
 cp deploy/.env.example deploy/.env
 chmod 600 deploy/.env
-# Sửa deploy/.env: SITE_DOMAIN, ACME_EMAIL, mật khẩu (openssl rand -hex 24), JWT_SECRET (openssl rand -hex 32),
+# Sửa deploy/.env: SITE_DOMAIN, ACME_EMAIL (bắt buộc, email thật nhận cảnh báo chứng chỉ), mật khẩu (openssl rand -hex 24), JWT_SECRET (openssl rand -hex 32),
 # tài khoản admin đầu tiên, Telegram (nếu dùng). Giữ SMM17_ENABLED=false cho tới bước chạy thật.
 scripts/check-prod-config.sh deploy/.env      # BẮT BUỘC "ĐẠT" trước khi deploy
 ```
@@ -68,5 +68,5 @@ Migration Flyway chạy tự động khi backend khởi động. Đơn đang ch�
 
 ## 7. Thử trên máy cá nhân
 
-Đặt `SITE_DOMAIN=localhost` trong một file `.env` thử, chạy `scripts/check-prod-config.sh --allow-local <file>`, rồi
+Đặt `SITE_DOMAIN=localhost` trong một file `.env` thử (vẫn phải có `ACME_EMAIL`, địa chỉ dạng email bất kỳ), chạy `scripts/check-prod-config.sh --allow-local <file>`, rồi
 `docker compose ... up -d --build`. Caddy dùng chứng chỉ nội bộ nên trình duyệt sẽ cảnh báo — chỉ dùng để thử.
