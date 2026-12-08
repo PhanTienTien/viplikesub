@@ -78,6 +78,21 @@ class OrderPlacementTest extends OrderIntegrationTest {
 	}
 
 	@Test
+	void youtubeShortLinkIsStoredAndSentAsWatchLink() throws Exception {
+		Ready r = ready("100000");
+		String id = "yt" + String.format("%09d", System.nanoTime() % 1_000_000_000L);
+		Order o = orderService.place(r.customer().id(), r.pkg().getId(), "  https://youtu.be/" + id + "?si=Ab12Cd&t=42 ",
+				1000L, null, null);
+		String watch = "https://www.youtube.com/watch?v=" + id;
+		assertThat(orders.findById(o.getId()).orElseThrow().getLink()).isEqualTo(watch);
+		submitWorker.runOnce();
+		assertThat(FAKE.addRequests(watch)).hasSize(1);
+		// Link khác giữ nguyên.
+		String fb = "https://www.facebook.com/share/v/19ZbVvZUXq/";
+		assertThat(orderService.place(r.customer().id(), r.pkg().getId(), fb, 1000L, null, null).getLink()).isEqualTo(fb);
+	}
+
+	@Test
 	void insufficientFundsDebitsNothing() throws Exception {
 		Ready r = ready("49.99");
 		BigDecimal before = balance(r.customer());

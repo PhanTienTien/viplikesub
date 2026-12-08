@@ -278,6 +278,18 @@ class ResellerApiTest extends OrderIntegrationTest {
 	}
 
 	@Test
+	void addNormalizesYoutubeShortLink() throws Exception {
+		Ready r = ready("100");
+		String key = keyFor(r.customer());
+		String id = "ap" + String.format("%09d", System.nanoTime() % 1_000_000_000L);
+		Long orderId = add(key, r, "https://youtu.be/" + id + "?si=xyz");
+		String watch = "https://www.youtube.com/watch?v=" + id;
+		assertThat(orders.findById(orderId).orElseThrow().getLink()).isEqualTo(watch);
+		submitWorker.runOnce();
+		assertThat(FAKE.addRequests(watch)).hasSize(1);
+	}
+
+	@Test
 	void addValidation() throws Exception {
 		Ready r = ready("1000");
 		String key = keyFor(r.customer());

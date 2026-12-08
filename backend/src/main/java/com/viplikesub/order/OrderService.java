@@ -174,6 +174,7 @@ public class OrderService {
 		return quantity;
 	}
 
+	/** Link hợp lệ, đã chuẩn hoá ({@link OrderLinks}): đơn lưu và gửi đối tác đúng link này. */
 	static String requireLink(String raw) {
 		String link = raw == null ? "" : raw.trim();
 		String invalid = "Link phải là địa chỉ http(s) hợp lệ, không có khoảng trắng";
@@ -195,6 +196,6 @@ public class OrderService {
 		} catch (URISyntaxException e) {
 			throw ApiException.field("link", invalid);
 		}
-		return link;
+		return OrderLinks.normalize(link);
 	}
 }
