@@ -191,6 +191,10 @@ export interface PartnerStatus {
   ratePer: number
 }
 
+/**
+ * rate / at / source / stale: tỷ giá Vietcombank. costRate: tỷ giá đang dùng tính giá vốn (lần nạp smm17 gần nhất,
+ * hoặc Vietcombank × 1,01 khi chưa ghi lần nạp). balanceRate: tỷ giá quy số dư / chi phí đơn ra VNĐ.
+ */
 export interface ExchangeRate {
   currency: string
   rate: string | null
@@ -199,6 +203,29 @@ export interface ExchangeRate {
   source: string | null
   lastError: string | null
   stale: boolean
+  costSource: 'TOPUP' | 'BANK' | null
+  balanceRate: string | null
+  topupRate: string | null
+  topupAt: string | null
+  /** % lệch của tỷ giá lần nạp so với Vietcombank, có dấu. */
+  deviationPercent: string | null
+}
+
+export interface PartnerTopup {
+  id: number
+  vndAmount: string
+  usdAmount: string
+  rate: string
+  note: string
+  createdBy: string | null
+  createdAt: string
+}
+
+export interface PartnerTopupResult {
+  topup: PartnerTopup
+  deviationPercent: string | null
+  stoppedPackages: number
+  exchangeRate: ExchangeRate
 }
 
 export interface PartnerServiceRow {
@@ -307,6 +334,10 @@ export const partnerApi = {
   exchangeRate: () => api<ExchangeRate>('GET', '/api/admin/partner/exchange-rate'),
   refreshRate: () => api<ExchangeRate>('POST', '/api/admin/partner/exchange-rate/refresh'),
   setRate: (rate: string, reason: string) => api<ExchangeRate>('POST', '/api/admin/partner/exchange-rate', { body: { rate, reason } }),
+  topups: (page: number) => api<Page<PartnerTopup>>('GET', '/api/admin/partner/topups', { query: { page } }),
+  /** Ghi 1 lần nạp smm17: số VNĐ đã trả, số USD nhận được (chuỗi thập phân dấu chấm), ghi chú bắt buộc. */
+  recordTopup: (vndAmount: string, usdAmount: string, note: string) =>
+    api<PartnerTopupResult>('POST', '/api/admin/partner/topups', { body: { vndAmount, usdAmount, note } }),
   check: () => api<PartnerStatus>('POST', '/api/admin/partner/check'),
   refresh: () => api<CatalogRunInfo>('POST', '/api/admin/partner/catalog/refresh'),
   services: (f: ServiceFilter) => api<Page<PartnerServiceRow>>('GET', '/api/admin/partner/services', { query: { ...f, size: 50 } }),

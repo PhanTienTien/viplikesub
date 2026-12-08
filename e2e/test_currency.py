@@ -28,7 +28,7 @@ def test_usd_partner(browser: Browser, stack) -> None:
         expect(row.get_by_test_id("sell-price-9664")).to_have_attribute("placeholder", "1.060")
 
         admin_go(page, "Đối tác")
-        page.get_by_text("Nhập tay", exact=True).click()
+        page.get_by_text("Nhập tay tỷ giá Vietcombank", exact=True).click()
         page.get_by_label("1 USD bằng bao nhiêu đồng").fill("26.520")
         page.get_by_label("Lý do đổi tỷ giá").fill("theo đối tác")
         expect(page.get_by_role("button", name="Lưu tỷ giá")).to_be_disabled()

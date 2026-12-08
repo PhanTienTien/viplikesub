@@ -19,7 +19,8 @@ function chargeVnd(charge: string | null, fx: ExchangeRate | undefined): string 
   const c = Number(charge)
   if (!Number.isFinite(c)) return null
   if (fx.currency === 'VND') return c.toFixed(2)
-  const rate = fx.rate === null ? NaN : Number(fx.rate)
+  // Theo lần nạp smm17 gần nhất nếu có (số tiền thật), không thì Vietcombank.
+  const rate = fx.balanceRate === null ? NaN : Number(fx.balanceRate)
   return Number.isFinite(rate) && rate > 0 ? (c * rate).toFixed(2) : null
 }
 

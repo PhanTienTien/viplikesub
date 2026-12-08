@@ -3,6 +3,7 @@ import { partnerApi, type CatalogRunInfo } from '../../api/endpoints'
 import { Button, Card, ErrorNote, PageTitle, Status } from '../../components/ui'
 import { formatDate, formatVnd } from '../../lib/format'
 import { ExchangeRateCard } from './ExchangeRateCard'
+import { PartnerTopupCard } from './PartnerTopupCard'
 import { runOutcome } from '../../lib/labels'
 
 export function PartnerPage() {
@@ -64,6 +65,7 @@ export function PartnerPage() {
           </Card>
 
           <ExchangeRateCard />
+          <PartnerTopupCard />
         </div>
       ) : null}
     </>
