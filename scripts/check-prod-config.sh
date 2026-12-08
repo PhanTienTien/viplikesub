@@ -34,7 +34,7 @@ get() {
 has_key() { grep -qE "^[[:space:]]*$1=" "$ENV_FILE"; }
 
 # 1. Biến bắt buộc.
-for k in SITE_DOMAIN DB_URL DB_USERNAME DB_PASSWORD MYSQL_ROOT_PASSWORD JWT_SECRET \
+for k in SITE_DOMAIN ACME_EMAIL DB_URL DB_USERNAME DB_PASSWORD MYSQL_ROOT_PASSWORD JWT_SECRET \
          ADMIN_BOOTSTRAP_USERNAME ADMIN_BOOTSTRAP_EMAIL ADMIN_BOOTSTRAP_PASSWORD; do
   if [ -z "$(get "$k")" ]; then err "thiếu $k"; fi
 done
@@ -103,6 +103,10 @@ if [ -n "$domain" ]; then
   fi
 fi
 if [ "$(get ADMIN_BOOTSTRAP_EMAIL)" = "admin@example.com" ]; then err "ADMIN_BOOTSTRAP_EMAIL vẫn là địa chỉ mẫu"; fi
+# ACME_EMAIL: Caddy cần đúng 1 địa chỉ (trống thì Caddy không khởi động); Let's Encrypt gửi cảnh báo chứng chỉ về đây.
+acme=$(get ACME_EMAIL)
+if [ "$acme" = "admin@example.com" ]; then err "ACME_EMAIL vẫn là địa chỉ mẫu"
+elif [ -n "$acme" ] && ! printf '%s' "$acme" | grep -qE '^[^[:space:]@]+@[^[:space:]@]+$'; then err "ACME_EMAIL không phải địa chỉ email hợp lệ"; fi
 
 # 9. File .env không được nằm trong git.
 if command -v git >/dev/null 2>&1 && git -C "$(dirname "$ENV_FILE")" ls-files --error-unmatch "$(basename "$ENV_FILE")" >/dev/null 2>&1; then

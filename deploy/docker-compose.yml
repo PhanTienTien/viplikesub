@@ -14,7 +14,8 @@ services:
       - "443:443/udp"
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?Thiếu SITE_DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      # Bắt buộc: Caddyfile có `email {$ACME_EMAIL}`, trống thì Caddy không khởi động.
+      ACME_EMAIL: ${ACME_EMAIL:?Thiếu ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
