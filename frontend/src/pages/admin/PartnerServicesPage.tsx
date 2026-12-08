@@ -71,7 +71,7 @@ export function PartnerServicesPage() {
 
   return (
     <>
-      <PageTitle sub="Bản chụp danh mục smm17 trong cơ sở dữ liệu. Giả định: rate = giá theo tiền tệ đối tác cho 1000 đơn vị (xác nhận bằng đơn thật trước khi bán chính thức).">
+      <PageTitle sub="Bản chụp danh mục smm17 trong cơ sở dữ liệu. rate = giá theo tiền tệ đối tác cho 1000 đơn vị (đã đối chiếu bằng đơn thật ngày 07/12/2026).">
         Dịch vụ smm17
       </PageTitle>
 
