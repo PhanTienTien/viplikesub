@@ -75,9 +75,10 @@ def test_topup_approval_and_lock(browser: Browser, stack) -> None:
     # Khách thấy số dư và lịch sử.
     customer.reload()
     expect(customer.get_by_test_id("balance")).to_have_text("150.000đ")
-    expect(customer.get_by_test_id("transactions")).to_contain_text(f"Nạp tiền {code}")
-    expect(customer.get_by_test_id("transactions")).to_contain_text("+150.000đ")
     expect(customer.get_by_test_id("my-topups").get_by_text("Đã duyệt")).to_be_visible()
+    customer.get_by_role("link", name="Dòng tiền", exact=True).locator("visible=true").first.click()
+    expect(customer.get_by_test_id("cashflow")).to_contain_text(f"Nạp tiền {code}")
+    expect(customer.get_by_test_id("cashflow")).to_contain_text("+150.000đ")
 
     # Admin khoá khách: bắt buộc lý do.
     admin.get_by_role("link", name="Người dùng").click()

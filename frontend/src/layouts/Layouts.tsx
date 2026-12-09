@@ -150,6 +150,9 @@ export function CustomerLayout() {
       <NavLink to="/vi" className={navClass}>
         Ví
       </NavLink>
+      <NavLink to="/dong-tien" className={navClass}>
+        Dòng tiền
+      </NavLink>
       <NavLink to="/ho-tro" className={navClass}>
         Hỗ trợ
       </NavLink>

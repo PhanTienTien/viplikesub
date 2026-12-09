@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AdminLayout, AuthLayout, CustomerLayout, DocsLayout, RequireAuth } from './layouts/Layouts'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { WalletPage } from './pages/WalletPage'
+import { CashflowPage } from './pages/CashflowPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { SupportPage } from './pages/SupportPage'
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/don-hang" element={<OrdersPage />} />
             <Route path="/ho-tro" element={<SupportPage />} />
             <Route path="/vi" element={<WalletPage />} />
+            <Route path="/dong-tien" element={<CashflowPage />} />
             <Route path="/tai-khoan" element={<AccountPage />} />
           </Route>
         </Route>

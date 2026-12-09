@@ -76,4 +76,17 @@ public class WalletService {
 	public Page<WalletTransaction> history(Long userId, Pageable pageable) {
 		return transactions.findByUserId(userId, pageable);
 	}
+
+	/** from / to: mốc UTC [from, to), null = không giới hạn. Mới nhất trước. */
+	@Transactional(readOnly = true)
+	public Page<WalletTransactionRepository.CashflowRow> cashflow(Long userId, TxType type, LocalDateTime from,
+			LocalDateTime to, Pageable pageable) {
+		return transactions.cashflow(userId, type, from, to, pageable);
+	}
+
+	@Transactional(readOnly = true)
+	public WalletTransactionRepository.CashflowTotals cashflowTotals(Long userId, TxType type, LocalDateTime from,
+			LocalDateTime to) {
+		return transactions.cashflowTotals(userId, type, from, to);
+	}
 }
