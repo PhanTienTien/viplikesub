@@ -48,6 +48,7 @@ def test_topup_approval_and_lock(browser: Browser, stack) -> None:
     username, password = register(customer, stack.base_url)
     expect(customer.get_by_test_id("balance")).to_have_text("0đ")
 
+    customer.get_by_label("Tên tài khoản chuyển tiền").fill("NGUYEN VAN KHACH")
     customer.get_by_label("Số tiền (đ)").fill("9000")
     customer.get_by_role("button", name="Tạo yêu cầu nạp").click()
     expect(customer.get_by_text("Số tiền nạp phải từ 10.000đ đến 50.000.000đ")).to_be_visible()
@@ -58,7 +59,7 @@ def test_topup_approval_and_lock(browser: Browser, stack) -> None:
     expect(code_el).to_have_text(re.compile(r"^NAP[A-Z2-7]{6}$"))
     code = code_el.inner_text()
     expect(customer.get_by_text("0123456789")).to_be_visible()
-    expect(customer.get_by_text("Chờ duyệt")).to_be_visible()
+    expect(customer.get_by_test_id("my-topups").get_by_text("Chờ duyệt")).to_be_visible()
 
     # Admin duyệt đúng mã nạp.
     admin.get_by_role("link", name="Nạp tiền").click()
@@ -76,7 +77,7 @@ def test_topup_approval_and_lock(browser: Browser, stack) -> None:
     expect(customer.get_by_test_id("balance")).to_have_text("150.000đ")
     expect(customer.get_by_test_id("transactions")).to_contain_text(f"Nạp tiền {code}")
     expect(customer.get_by_test_id("transactions")).to_contain_text("+150.000đ")
-    expect(customer.get_by_text("Đã duyệt")).to_be_visible()
+    expect(customer.get_by_test_id("my-topups").get_by_text("Đã duyệt")).to_be_visible()
 
     # Admin khoá khách: bắt buộc lý do.
     admin.get_by_role("link", name="Người dùng").click()

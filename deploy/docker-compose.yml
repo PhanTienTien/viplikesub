@@ -52,7 +52,8 @@ services:
       MYSQL_USER: ${DB_USERNAME:?Thiếu DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD:?Thiếu DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Thiếu MYSQL_ROOT_PASSWORD}
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    # max-allowed-packet: bằng mặc định MySQL 8.4, ghi rõ vì ảnh QR (≤ 1 MB, lưu trong DB) cần gói > 1 MB.
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--max-allowed-packet=64M"]
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:

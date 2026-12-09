@@ -104,7 +104,7 @@ class AdminApiTest extends IntegrationTest {
 		Account a = register();
 		String admin = adminToken();
 
-		String created = body(mvc.perform(json(auth(post("/api/me/topups"), a.token()), "{\"amount\":200000}"))
+		String created = body(mvc.perform(json(auth(post("/api/me/topups"), a.token()), "{\"amount\":200000,\"senderName\":\"NGUYEN VAN A\"}"))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("PENDING"))
 				.andReturn());
@@ -125,7 +125,7 @@ class AdminApiTest extends IntegrationTest {
 	@Test
 	void customerCannotApproveOwnTopup() throws Exception {
 		Account a = register();
-		String created = body(mvc.perform(json(auth(post("/api/me/topups"), a.token()), "{\"amount\":200000}"))
+		String created = body(mvc.perform(json(auth(post("/api/me/topups"), a.token()), "{\"amount\":200000,\"senderName\":\"NGUYEN VAN A\"}"))
 				.andReturn());
 		Integer topupId = JsonPath.read(created, "$.id");
 		mvc.perform(auth(post("/api/admin/topups/" + topupId + "/approve"), a.token()))

@@ -129,7 +129,7 @@
 						<artifactId>maven-surefire-plugin</artifactId>
 						<configuration>
 							<systemPropertyVariables>
-								<test.datasource.url>jdbc:tc:mysql:8.4:///viplikesub</test.datasource.url>
+								<test.datasource.url>jdbc:tc:mysql:8.4:///viplikesub?TC_MY_CNF=mysql-it</test.datasource.url>
 								<test.datasource.driver>org.testcontainers.jdbc.ContainerDatabaseDriver</test.datasource.driver>
 							</systemPropertyVariables>
 						</configuration>
@@ -185,6 +185,7 @@
 								<param>com.viplikesub.admin.DashboardService</param>
 								<param>com.viplikesub.settings.SiteSettingsService</param>
 								<param>com.viplikesub.common.UrlPolicy</param>
+								<param>com.viplikesub.settings.SiteImageService</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.viplikesub.*</param>
