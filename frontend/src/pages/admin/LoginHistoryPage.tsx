@@ -23,7 +23,7 @@ export function LoginHistoryPage() {
 
   return (
     <>
-      <PageTitle sub="Chỉ ghi lần đăng nhập thành công và lần đăng ký. Lưu 90 ngày.">Lịch sử đăng nhập</PageTitle>
+      <PageTitle sub="Ghi lần đăng ký, đăng nhập thành công và lúc đang dùng phiên sẵn có; cùng IP và thiết bị thì cách nhau ít nhất 4 giờ. Lưu 90 ngày.">Lịch sử đăng nhập</PageTitle>
       <Card>
         <form onSubmit={search} className="mb-4 flex flex-wrap items-end gap-3">
           <Field label="Tên đăng nhập hoặc IP" value={qInput} onChange={(e) => setQInput(e.target.value)} className="w-64" />
@@ -51,9 +51,9 @@ export function LoginHistoryPage() {
                       <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>{formatDate(l.createdAt)}</td>
                       <td className={td}>
                         {l.username}
-                        {l.kind === 'REGISTER' ? (
+                        {l.kind !== 'LOGIN' ? (
                           <span className="ml-2">
-                            <Status tone="neutral">Đăng ký</Status>
+                            <Status tone="neutral">{l.kind === 'REGISTER' ? 'Đăng ký' : 'Truy cập'}</Status>
                           </span>
                         ) : null}
                       </td>

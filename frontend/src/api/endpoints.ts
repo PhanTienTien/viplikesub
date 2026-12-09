@@ -128,7 +128,7 @@ export interface FavoritesView {
   freeSlots: number
 }
 
-export type LoginKind = 'LOGIN' | 'REGISTER'
+export type LoginKind = 'LOGIN' | 'REGISTER' | 'ACCESS'
 
 /** Một lần đăng nhập thành công (hoặc đăng ký) của chính khách. */
 export interface MyLogin {

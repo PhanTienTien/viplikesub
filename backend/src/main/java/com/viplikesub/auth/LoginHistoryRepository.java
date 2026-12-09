@@ -2,6 +2,7 @@ package com.viplikesub.auth;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface LoginHistoryRepository extends JpaRepository<LoginHistory, Long> {
 
 	Page<LoginHistory> findByUserId(Long userId, Pageable pageable);
+
+	Optional<LoginHistory> findFirstByUserIdOrderByIdDesc(Long userId);
 
 	/** Dòng cho trang admin: lịch sử + tên đăng nhập. */
 	record Row(LoginHistory entry, String username) {

@@ -25,7 +25,7 @@ function LoginHistoryCard() {
   const list = useQuery({ queryKey: ['me', 'logins', page], queryFn: () => meApi.logins(page) })
   return (
     <Card title="Lịch sử đăng nhập" className="mt-4">
-      <p className="mb-3 text-sm text-stone-500">Các lần đăng nhập thành công trong 90 ngày gần nhất. Thấy lạ thì đổi mật khẩu ngay.</p>
+      <p className="mb-3 text-sm text-stone-500">Các lần đăng nhập và truy cập (khi đổi IP, đổi thiết bị hoặc sau mỗi 4 giờ) trong 90 ngày gần nhất. Thấy lạ thì đổi mật khẩu ngay.</p>
       <ErrorNote error={list.error} />
       {list.data && list.data.items.length === 0 ? <Empty>Chưa có lần đăng nhập nào</Empty> : null}
       {list.data && list.data.items.length > 0 ? (
@@ -44,9 +44,9 @@ function LoginHistoryCard() {
                   <tr key={l.id}>
                     <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>
                       {formatDate(l.createdAt)}
-                      {l.kind === 'REGISTER' ? (
+                      {l.kind !== 'LOGIN' ? (
                         <span className="ml-2">
-                          <Status tone="neutral">Đăng ký</Status>
+                          <Status tone="neutral">{l.kind === 'REGISTER' ? 'Đăng ký' : 'Truy cập'}</Status>
                         </span>
                       ) : null}
                     </td>

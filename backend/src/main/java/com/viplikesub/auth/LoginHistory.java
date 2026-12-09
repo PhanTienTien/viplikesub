@@ -11,13 +11,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Một lần đăng nhập thành công (hoặc đăng ký). Không chứa mật khẩu / token. */
+/** Một lần đăng nhập thành công, đăng ký hoặc truy cập. Không chứa mật khẩu / token. */
 @Entity
 @Table(name = "login_history")
 public class LoginHistory {
 
+	/** ACCESS: đang dùng phiên đăng nhập sẵn có, ghi khi qua 4 giờ hoặc đổi IP / thiết bị. */
 	public enum Kind {
-		LOGIN, REGISTER
+		LOGIN, REGISTER, ACCESS
 	}
 
 	static final int IP_MAX = 45;

@@ -111,9 +111,16 @@ def test_customer_cannot_open_admin(browser: Browser, stack) -> None:
     ctx.close()
 
 
+FIREFOX_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
+
+
 def test_login_history(browser: Browser, stack) -> None:
-    """Đăng ký + đăng nhập thành công được ghi lại; khách xem của mình, admin xem và lọc theo tên."""
-    reg_ctx, cust_ctx, admin_ctx = browser.new_context(), browser.new_context(), browser.new_context()
+    """Đăng ký + đăng nhập thành công được ghi lại; khách xem của mình, admin xem và lọc theo tên.
+
+    Cùng IP + thiết bị trong 4 giờ chỉ ghi 1 dòng, nên lần đăng nhập dùng trình duyệt khác (Firefox) để được ghi.
+    """
+    reg_ctx, admin_ctx = browser.new_context(), browser.new_context()
+    cust_ctx = browser.new_context(user_agent=FIREFOX_UA)
     username, password = register(reg_ctx.new_page(), stack.base_url)
 
     customer = cust_ctx.new_page()
@@ -124,8 +131,9 @@ def test_login_history(browser: Browser, stack) -> None:
     customer.goto(f"{stack.base_url}/tai-khoan")
     rows = customer.get_by_test_id("my-logins").locator("tr")
     expect(rows).to_have_count(2)  # 1 lần đăng nhập + 1 lần đăng ký
-    expect(rows.first).to_contain_text("Chrome")
+    expect(rows.first).to_contain_text("Firefox")
     expect(rows.first).not_to_contain_text("Đăng ký")
+    expect(rows.first).not_to_contain_text("Truy cập")
     expect(rows.nth(1)).to_contain_text("Đăng ký")
 
     admin = admin_ctx.new_page()
@@ -137,7 +145,7 @@ def test_login_history(browser: Browser, stack) -> None:
     admin_rows = admin.get_by_test_id("admin-logins").locator("tr")
     expect(admin_rows).to_have_count(2)
     expect(admin_rows.first).to_contain_text(username)
-    expect(admin_rows.first).to_contain_text("Chrome")
+    expect(admin_rows.first).to_contain_text("Firefox")
 
     for c in (reg_ctx, cust_ctx, admin_ctx):
         c.close()

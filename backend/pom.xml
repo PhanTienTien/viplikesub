@@ -186,6 +186,7 @@
 								<param>com.viplikesub.settings.SiteSettingsService</param>
 								<param>com.viplikesub.common.UrlPolicy</param>
 								<param>com.viplikesub.settings.SiteImageService</param>
+								<param>com.viplikesub.auth.LoginHistoryService</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.viplikesub.*</param>
