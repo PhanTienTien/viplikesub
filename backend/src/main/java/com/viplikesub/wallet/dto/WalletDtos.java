@@ -67,4 +67,19 @@ public final class WalletDtos {
 	/** Tổng tiền các yêu cầu nạp đã duyệt trong khoảng ngày đang lọc. */
 	public record TopupTotalResponse(String approvedTotal) {
 	}
+
+	/** 1 dòng trang Dòng tiền. productName / packageName / quantity chỉ có với dòng gắn đơn. */
+	public record CashflowItem(Long id, TxType type, String amount, String balanceAfter, String reason, Long orderId,
+			String productName, String packageName, Long quantity, String createdAt) {
+		public static CashflowItem of(com.viplikesub.wallet.WalletTransactionRepository.CashflowRow r) {
+			WalletTransaction t = r.tx();
+			return new CashflowItem(t.getId(), t.getType(), Money.str(t.getAmount()), Money.str(t.getBalanceAfter()),
+					t.getReason(), t.getOrderId(), r.productName(), r.packageName(), r.quantity(),
+					Times.iso(t.getCreatedAt()));
+		}
+	}
+
+	/** credit: tổng tiền vào (dương); debit: tổng tiền ra (âm hoặc 0). */
+	public record CashflowTotalResponse(String credit, String debit) {
+	}
 }

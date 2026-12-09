@@ -41,6 +41,26 @@ export interface WalletTx {
   createdAt: string
 }
 
+/** 1 dòng trang Dòng tiền; productName / packageName / quantity chỉ có với dòng gắn đơn. */
+export interface CashflowItem {
+  id: number
+  type: TxType
+  amount: Money
+  balanceAfter: Money
+  reason: string
+  orderId: number | null
+  productName: string | null
+  packageName: string | null
+  quantity: number | null
+  createdAt: string
+}
+
+export interface CashflowFilter {
+  from: string
+  to: string
+  type: TxType | ''
+}
+
 export type TopupStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
 export interface Topup {
@@ -153,7 +173,8 @@ export const meApi = {
   removeFavorite: (packageId: number) => api<void>('DELETE', `/api/me/favorites/${packageId}`),
   updateProfile: (email: string) => api<Profile>('PUT', '/api/me', { body: { email } }),
   balance: () => api<{ balance: Money }>('GET', '/api/me/wallet'),
-  transactions: (page: number) => api<Page<WalletTx>>('GET', '/api/me/wallet/transactions', { query: { page, size: 20 } }),
+  cashflow: (page: number, f: CashflowFilter) => api<Page<CashflowItem>>('GET', '/api/me/cashflow', { query: { page, size: 20, ...f } }),
+  cashflowTotal: (f: CashflowFilter) => api<{ credit: Money; debit: Money }>('GET', '/api/me/cashflow/total', { query: { ...f } }),
   walletSummary: () => api<WalletSummary>('GET', '/api/me/wallet/summary'),
   /** from / to: ngày YYYY-MM-DD (giờ Việt Nam), tính cả 2 đầu; rỗng = không giới hạn. */
   topups: (page: number, from = '', to = '') => api<Page<Topup>>('GET', '/api/me/topups', { query: { page, size: 10, from, to } }),
@@ -508,6 +529,7 @@ export const shopApi = {
   place: (packageId: number, link: string, quantity: number | null, note: string, comments: string | null) =>
     api<CustomerOrder>('POST', '/api/orders', { body: { packageId, link, quantity, note: note || null, comments } }),
   orders: (page: number) => api<Page<CustomerOrder>>('GET', '/api/orders', { query: { page, size: 20 } }),
+  order: (id: number) => api<CustomerOrder>('GET', `/api/orders/${id}`),
   refill: (id: number) => api<CustomerOrder>('POST', `/api/orders/${id}/refill`),
 }
 

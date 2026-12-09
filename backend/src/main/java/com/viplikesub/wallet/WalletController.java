@@ -30,6 +30,8 @@ import com.viplikesub.settings.SiteImageService;
 import com.viplikesub.user.User;
 import com.viplikesub.user.UserRepository;
 import com.viplikesub.wallet.dto.WalletDtos.BalanceResponse;
+import com.viplikesub.wallet.dto.WalletDtos.CashflowItem;
+import com.viplikesub.wallet.dto.WalletDtos.CashflowTotalResponse;
 import com.viplikesub.wallet.dto.WalletDtos.CreateTopupRequest;
 import com.viplikesub.wallet.dto.WalletDtos.TopupInfoResponse;
 import com.viplikesub.wallet.dto.WalletDtos.TopupResponse;
@@ -78,6 +80,29 @@ public class WalletController {
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
 		return PageResponse.of(walletService.history(me.id(), PageResponse.request(page, size, NEWEST)),
 				TransactionResponse::of);
+	}
+
+	/** Dòng tiền: mọi biến động ví. from / to: ngày giờ Việt Nam, tính cả 2 đầu; type bỏ trống = mọi loại. */
+	@GetMapping("/api/me/cashflow")
+	public PageResponse<CashflowItem> cashflow(@AuthenticationPrincipal AuthUser me,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+			@RequestParam(required = false) TxType type,
+			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+		checkRange(from, to);
+		return PageResponse.of(walletService.cashflow(me.id(), type, startUtc(from), endUtc(to),
+				PageResponse.request(page, size, Sort.unsorted())), CashflowItem::of);
+	}
+
+	@GetMapping("/api/me/cashflow/total")
+	public CashflowTotalResponse cashflowTotal(@AuthenticationPrincipal AuthUser me,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+			@RequestParam(required = false) TxType type) {
+		checkRange(from, to);
+		WalletTransactionRepository.CashflowTotals t = walletService.cashflowTotals(me.id(), type, startUtc(from),
+				endUtc(to));
+		return new CashflowTotalResponse(Money.str(t.credit()), Money.str(t.debit()));
 	}
 
 	@PostMapping("/api/me/topups")

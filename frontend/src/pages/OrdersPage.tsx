@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { shopApi, type CustomerOrder } from '../api/endpoints'
 import { Button, Card, Empty, ErrorNote, PageTitle, Pagination, Status } from '../components/ui'
@@ -38,11 +39,26 @@ function RefillCell({ order }: { order: CustomerOrder }) {
 
 export function OrdersPage() {
   const [page, setPage] = useState(0)
-  const q = useQuery({ queryKey: ['shop', 'orders', page], queryFn: () => shopApi.orders(page), refetchInterval: 30_000 })
+  const [params] = useSearchParams()
+  // ?ma=123: chỉ xem 1 đơn (VD bấm mã đơn ở trang Dòng tiền).
+  const only = /^[1-9][0-9]{0,17}$/.test(params.get('ma') ?? '') ? Number(params.get('ma')) : null
+  const q = useQuery({
+    queryKey: ['shop', 'orders', only === null ? page : `ma-${only}`],
+    queryFn: () => (only === null ? shopApi.orders(page) : shopApi.order(only).then((o) => ({ items: [o], page: 0, size: 1, total: 1 }))),
+    refetchInterval: 30_000,
+  })
   return (
     <>
       <PageTitle sub="Đơn đã gửi đi không huỷ được. Đơn lỗi hoặc chạy thiếu được hoàn tiền tự động vào ví.">Đơn hàng</PageTitle>
       <Card>
+        {only !== null ? (
+          <p className="mb-3 flex flex-wrap items-center gap-3 text-sm text-stone-600" data-testid="orders-only">
+            Đang xem đơn <span className="font-medium tabular-nums">#{only}</span>
+            <Link to="/don-hang" className="font-medium text-accent hover:underline">
+              Xem tất cả đơn
+            </Link>
+          </p>
+        ) : null}
         <ErrorNote error={q.error} />
         {q.data && q.data.items.length === 0 ? <Empty>Chưa có đơn nào</Empty> : null}
         {q.data && q.data.items.length > 0 ? (

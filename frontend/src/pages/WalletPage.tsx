@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { meApi, type Topup, type TopupInfo, type WalletSummary } from '../api/endpoints'
 import { Button, Card, Checkbox, Empty, ErrorNote, Field, PageTitle, Pagination, Select, Status } from '../components/ui'
 import { fieldError, td, tdNum, th } from '../components/table'
 import { formatDate, formatVnd, parseWholeVnd } from '../lib/format'
-import { tierLabel, topupStatus, txType } from '../lib/labels'
+import { tierLabel, topupStatus } from '../lib/labels'
 import { OTHER_BANK, SENDER_BANKS } from '../lib/banks'
 import { BlobImage } from '../components/BlobImage'
 
@@ -43,7 +44,14 @@ export function WalletPage() {
         <TopupHistory />
       </div>
       <div className="mt-4">
-        <Transactions />
+        <Card>
+          <p className="text-sm text-stone-600">
+            Xem mọi khoản cộng / trừ của ví (nạp tiền, đặt đơn, hoàn tiền) ở trang{' '}
+            <Link to="/dong-tien" className="font-medium text-accent hover:underline">
+              Dòng tiền
+            </Link>
+          </p>
+        </Card>
       </div>
     </>
   )
@@ -323,65 +331,6 @@ function TopupHistory() {
             {formatVnd(total.data.approvedTotal)}
           </span>
         </p>
-      ) : null}
-    </Card>
-  )
-}
-
-function Transactions() {
-  const [page, setPage] = useState(0)
-  const q = useQuery({ queryKey: ['me', 'transactions', page], queryFn: () => meApi.transactions(page) })
-  return (
-    <Card title="Lịch sử biến động">
-      <ErrorNote error={q.error} />
-      {q.data && q.data.items.length === 0 ? <Empty>Chưa có biến động nào</Empty> : null}
-      {q.data && q.data.items.length > 0 ? (
-        <>
-          {/* Mobile: dạng danh sách để luôn thấy số tiền */}
-          <ul className="-mx-4 divide-y divide-stone-100 sm:hidden">
-            {q.data.items.map((t) => (
-              <li key={t.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm">{t.reason}</p>
-                  <p className="text-xs text-stone-500 tabular-nums">
-                    {txType[t.type]} · {formatDate(t.createdAt)}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right tabular-nums">
-                  <p className={`text-sm font-medium ${t.amount.startsWith('-') ? 'text-red-700' : 'text-emerald-700'}`}>{formatVnd(t.amount, { sign: true })}</p>
-                  <p className="text-xs text-stone-500">còn {formatVnd(t.balanceAfter)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="-mx-4 hidden overflow-x-auto sm:block">
-            <table className="w-full">
-              <thead className="border-b border-stone-200">
-                <tr>
-                  <th className={th}>Thời gian</th>
-                  <th className={th}>Loại</th>
-                  <th className={th}>Nội dung</th>
-                  <th className={`${th} text-right`}>Số tiền</th>
-                  <th className={`${th} text-right`}>Số dư sau</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100" data-testid="transactions">
-                {q.data.items.map((t) => (
-                  <tr key={t.id}>
-                    <td className={`${td} whitespace-nowrap text-stone-500 tabular-nums`}>{formatDate(t.createdAt)}</td>
-                    <td className={`${td} whitespace-nowrap`}>{txType[t.type]}</td>
-                    <td className={td}>{t.reason}</td>
-                    <td className={`${tdNum} ${t.amount.startsWith('-') ? 'text-red-700' : 'text-emerald-700'}`}>
-                      {formatVnd(t.amount, { sign: true })}
-                    </td>
-                    <td className={tdNum}>{formatVnd(t.balanceAfter)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination page={q.data.page} size={q.data.size} total={q.data.total} onPage={setPage} />
-        </>
       ) : null}
     </Card>
   )
