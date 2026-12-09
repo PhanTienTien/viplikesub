@@ -4,13 +4,14 @@
 - Khách gọi API admin bị chặn 403.
 - Tài khoản bị khoá đăng nhập không được ghi.
 - Admin lọc theo IP.
+- Cùng IP + thiết bị trong 4 giờ không ghi thêm; đổi thiết bị khi đang dùng phiên sẵn có ghi "Truy cập".
 """
 
 import re
 
 from playwright.sync_api import Browser, Page, expect
 
-from test_cp1_wallet import login, register
+from test_cp1_wallet import FIREFOX_UA, login, register
 
 
 def admin_logins(admin: Page, base_url: str, q: str):
@@ -31,18 +32,25 @@ def test_customer_sees_only_own_logins(browser: Browser, stack) -> None:
     ctx_a, ctx_b = browser.new_context(), browser.new_context()
     a, b = ctx_a.new_page(), ctx_b.new_page()
 
-    # A chỉ đăng ký (1 dòng). B đăng ký rồi đăng nhập thêm 2 lần (3 dòng).
+    # A chỉ đăng ký (1 dòng). B đăng ký, đăng nhập lại cùng trình duyệt (không ghi), đăng nhập bằng Firefox (ghi),
+    # rồi quay lại phiên Chrome cũ (ghi "Truy cập" vì đổi thiết bị so với dòng gần nhất).
     register(a, stack.base_url)
     b_user, b_pass = register(b, stack.base_url)
-    for _ in range(2):  # đang đăng nhập thì /dang-nhap chuyển đi, nên mỗi lần dùng context mới
-        extra = browser.new_context()
+    for ua in (None, FIREFOX_UA):  # đang đăng nhập thì /dang-nhap chuyển đi, nên mỗi lần dùng context mới
+        extra = browser.new_context(user_agent=ua) if ua else browser.new_context()
         p = extra.new_page()
         login(p, stack.base_url, b_user, b_pass)
         expect(p).to_have_url(re.compile(r"/dich-vu$"))
         extra.close()
 
+    # Một request đã xác thực từ phiên Chrome cũ trước khi mở trang tài khoản, để dòng "Truy cập" đã có khi đọc.
+    b.goto(f"{stack.base_url}/vi")
+    expect(b.get_by_test_id("wallet-tier")).to_be_visible()
     rows_b = my_login_rows(b, stack.base_url)
     expect(rows_b).to_have_count(3)
+    expect(rows_b.nth(0)).to_contain_text("Truy cập")
+    expect(rows_b.nth(1)).to_contain_text("Firefox")
+    expect(rows_b.nth(2)).to_contain_text("Đăng ký")
 
     rows_a = my_login_rows(a, stack.base_url)
     expect(rows_a).to_have_count(1)

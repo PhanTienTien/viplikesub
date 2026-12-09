@@ -27,7 +27,8 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, UserRepository users) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, UserRepository users,
+			LoginHistoryService history) throws Exception {
 		http
 			.csrf(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
@@ -48,7 +49,7 @@ public class SecurityConfig {
 						"unauthorized", "Vui lòng đăng nhập"))
 				.accessDeniedHandler((req, res, ex) -> writeError(res, HttpServletResponse.SC_FORBIDDEN,
 						"forbidden", "Bạn không có quyền truy cập")))
-			.addFilterBefore(new JwtAuthFilter(jwt, users), UsernamePasswordAuthenticationFilter.class);
+			.addFilterBefore(new JwtAuthFilter(jwt, users, history), UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
 
