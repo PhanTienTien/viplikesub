@@ -1,4 +1,4 @@
-import { api, apiObjectUrl, apiUpload, type Role } from './client'
+import { api, apiBlob, apiUpload, type Role } from './client'
 
 /** Tiền luôn là chuỗi thập phân scale 2 từ server, ví dụ "200000.00". Không tính tiền bằng number. */
 export type Money = string
@@ -161,7 +161,7 @@ export const meApi = {
   createTopup: (t: NewTopup) => api<Topup>('POST', '/api/me/topups', { body: t }),
   topupInfo: () => api<TopupInfo>('GET', '/api/topup-info'),
   /** Ảnh QR tài khoản nhận tiền (cần đăng nhập) → object URL; chưa có ảnh → null. */
-  topupQr: (version: string) => apiObjectUrl(`/api/topup-qr?v=${encodeURIComponent(version)}`),
+  topupQr: (version: string) => apiBlob(`/api/topup-qr?v=${encodeURIComponent(version)}`),
 }
 
 export interface UserFilter {
