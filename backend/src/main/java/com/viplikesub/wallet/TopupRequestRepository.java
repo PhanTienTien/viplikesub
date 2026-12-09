@@ -15,7 +15,20 @@ public interface TopupRequestRepository extends JpaRepository<TopupRequest, Long
 
 	long countByStatus(TopupStatus status);
 
-	Page<TopupRequest> findByUserId(Long userId, Pageable pageable);
+	@Query("""
+			select t from TopupRequest t
+			where t.userId = :userId and (:from is null or t.createdAt >= :from) and (:to is null or t.createdAt < :to)
+			""")
+	Page<TopupRequest> findMine(@Param("userId") Long userId, @Param("from") LocalDateTime from,
+			@Param("to") LocalDateTime to, Pageable pageable);
+
+	@Query("""
+			select sum(t.amount) from TopupRequest t
+			where t.userId = :userId and t.status = com.viplikesub.wallet.TopupStatus.APPROVED
+			  and (:from is null or t.createdAt >= :from) and (:to is null or t.createdAt < :to)
+			""")
+	java.math.BigDecimal sumApproved(@Param("userId") Long userId, @Param("from") LocalDateTime from,
+			@Param("to") LocalDateTime to);
 
 	/**
 	 * Chuyển trạng thái CÓ ĐIỀU KIỆN: chỉ khi đang PENDING. Trả về số dòng bị ảnh hưởng (0 = đã có người xử lý trước).
@@ -31,14 +44,14 @@ public interface TopupRequestRepository extends JpaRepository<TopupRequest, Long
 
 	@Query(value = """
 			select new com.viplikesub.wallet.TopupRow(t.id, t.code, t.amount, t.status, t.note, t.createdAt, t.reviewedAt,
-			       u.id, u.username)
+			       u.id, u.username, t.senderName, t.senderBank)
 			from TopupRequest t join com.viplikesub.user.User u on u.id = t.userId
 			where (:status is null or t.status = :status)
-			  and (:q is null or lower(t.code) like :q or u.username like :q)
+			  and (:q is null or lower(t.code) like :q or u.username like :q or lower(t.senderName) like :q)
 			""", countQuery = """
 			select count(t) from TopupRequest t join com.viplikesub.user.User u on u.id = t.userId
 			where (:status is null or t.status = :status)
-			  and (:q is null or lower(t.code) like :q or u.username like :q)
+			  and (:q is null or lower(t.code) like :q or u.username like :q or lower(t.senderName) like :q)
 			""")
 	Page<TopupRow> search(@Param("status") TopupStatus status, @Param("q") String q, Pageable pageable);
 }

@@ -93,3 +93,34 @@ function safeJson(text: string): unknown {
     return null
   }
 }
+
+/** Gửi nội dung file thô (VD ảnh QR) thay vì JSON. Lỗi trả về giống api(). */
+export async function apiUpload<T>(method: 'PUT' | 'POST', path: string, file: Blob): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' }
+  const session = loadSession()
+  if (session) headers.Authorization = `Bearer ${session.token}`
+  let res: Response
+  try {
+    res = await fetch(path, { method, headers, body: file })
+  } catch {
+    throw new ApiError(0, 'network', 'Không kết nối được máy chủ, vui lòng thử lại')
+  }
+  const text = await res.text()
+  const data = text ? safeJson(text) : null
+  if (!res.ok) {
+    const d = (data ?? {}) as { error?: string; message?: string; fields?: Record<string, string> }
+    throw new ApiError(res.status, d.error ?? 'error', d.message ?? 'Có lỗi xảy ra, vui lòng thử lại', d.fields ?? {})
+  }
+  return data as T
+}
+
+/** Tải file nhị phân cần đăng nhập (VD ảnh QR) thành object URL để gán cho <img>. Không có (404) → null. */
+export async function apiObjectUrl(path: string): Promise<string | null> {
+  const headers: Record<string, string> = {}
+  const session = loadSession()
+  if (session) headers.Authorization = `Bearer ${session.token}`
+  const res = await fetch(path, { headers })
+  if (res.status === 404) return null
+  if (!res.ok) throw new ApiError(res.status, 'error', 'Không tải được ảnh')
+  return URL.createObjectURL(await res.blob())
+}

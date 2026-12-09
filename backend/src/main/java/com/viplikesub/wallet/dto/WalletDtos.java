@@ -30,26 +30,41 @@ public final class WalletDtos {
 		}
 	}
 
-	public record CreateTopupRequest(@NotNull(message = "Vui lòng nhập số tiền") BigDecimal amount) {
+	/** remember: lưu tên + ngân hàng chuyển cho lần sau (mặc định có). */
+	public record CreateTopupRequest(@NotNull(message = "Vui lòng nhập số tiền") BigDecimal amount, String senderName,
+			String senderBank, Boolean remember) {
 	}
 
 	public record TopupResponse(Long id, String code, String amount, TopupStatus status, String note,
-			String createdAt, String reviewedAt) {
+			String createdAt, String reviewedAt, String senderName, String senderBank) {
 		public static TopupResponse of(TopupRequest t) {
 			return new TopupResponse(t.getId(), t.getCode(), Money.str(t.getAmount()), t.getStatus(), t.getNote(),
-					Times.iso(t.getCreatedAt()), Times.iso(t.getReviewedAt()));
+					Times.iso(t.getCreatedAt()), Times.iso(t.getReviewedAt()), t.getSenderName(), t.getSenderBank());
 		}
 	}
 
 	public record AdminTopupResponse(Long id, String code, String amount, TopupStatus status, String note,
-			String createdAt, String reviewedAt, Long userId, String username) {
+			String createdAt, String reviewedAt, Long userId, String username, String senderName, String senderBank) {
 		public static AdminTopupResponse of(TopupRow r) {
 			return new AdminTopupResponse(r.id(), r.code(), Money.str(r.amount()), r.status(), r.note(),
-					Times.iso(r.createdAt()), Times.iso(r.reviewedAt()), r.userId(), r.username());
+					Times.iso(r.createdAt()), Times.iso(r.reviewedAt()), r.userId(), r.username(), r.senderName(),
+					r.senderBank());
 		}
 	}
 
+	/**
+	 * Thông tin chuyển khoản cho khách. qrVersion: thời điểm ảnh QR được cập nhật (dùng làm tham số chống cache), null
+	 * khi admin chưa tải ảnh. notice: lưu ý nạp tiền admin tự viết.
+	 */
 	public record TopupInfoResponse(String bankName, String accountNumber, String accountName, String min,
-			String max) {
+			String max, String qrVersion, String notice) {
+	}
+
+	/** Đầu trang Ví: hạng, tổng đã nạp (yêu cầu nạp đã duyệt), tên / ngân hàng chuyển đã lưu. */
+	public record WalletSummaryResponse(String tier, String totalTopup, String senderName, String senderBank) {
+	}
+
+	/** Tổng tiền các yêu cầu nạp đã duyệt trong khoảng ngày đang lọc. */
+	public record TopupTotalResponse(String approvedTotal) {
 	}
 }

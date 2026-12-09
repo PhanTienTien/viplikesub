@@ -46,10 +46,10 @@ export function TopupsPage() {
 
   return (
     <>
-      <PageTitle sub="Đối chiếu sao kê ngân hàng theo mã nạp trước khi duyệt">Nạp tiền</PageTitle>
+      <PageTitle sub="Đối chiếu sao kê ngân hàng theo mã nạp, số tiền và tên người chuyển trước khi duyệt">Nạp tiền</PageTitle>
       <Card>
         <form onSubmit={search} className="mb-4 flex flex-wrap items-end gap-3">
-          <Field label="Tìm mã nạp / tên đăng nhập" value={qInput} onChange={(e) => setQInput(e.target.value)} className="w-64" />
+          <Field label="Tìm mã nạp / tên đăng nhập / người chuyển" value={qInput} onChange={(e) => setQInput(e.target.value)} className="w-64" />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="status-filter" className="text-sm font-medium text-stone-700">
               Trạng thái
@@ -84,6 +84,7 @@ export function TopupsPage() {
                   <tr>
                     <th className={th}>Mã nạp</th>
                     <th className={th}>Người dùng</th>
+                    <th className={th}>Người chuyển</th>
                     <th className={`${th} text-right`}>Số tiền</th>
                     <th className={th}>Trạng thái</th>
                     <th className={th}>Tạo lúc</th>
@@ -97,6 +98,10 @@ export function TopupsPage() {
                     <tr key={t.id} data-testid={`topup-row-${t.code}`}>
                       <td className={`${td} font-mono font-medium`}>{t.code}</td>
                       <td className={td}>{t.username}</td>
+                      <td className={td} data-testid="topup-sender">
+                        {t.senderName ?? <span className="text-stone-400">—</span>}
+                        {t.senderBank ? <p className="mt-0.5 text-xs text-stone-500">{t.senderBank}</p> : null}
+                      </td>
                       <td className={tdNum}>{formatVnd(t.amount)}</td>
                       <td className={td}>
                         <Status tone={topupStatus[t.status].tone}>{topupStatus[t.status].label}</Status>
@@ -133,6 +138,13 @@ export function TopupsPage() {
           action?.kind === 'approve' ? (
             <>
               Cộng <strong className="tabular-nums">{formatVnd(action.topup.amount)}</strong> cho <strong>{action.topup.username}</strong>.
+              {action.topup.senderName ? (
+                <>
+                  {' '}
+                  Người chuyển: <strong>{action.topup.senderName}</strong>
+                  {action.topup.senderBank ? ` (${action.topup.senderBank})` : ''}.
+                </>
+              ) : null}{' '}
               Chỉ duyệt khi đã thấy tiền về đúng mã nạp.
             </>
           ) : action ? (

@@ -13,6 +13,9 @@ public class SettingsService {
 	public static final String BANK_NAME = "bank.name";
 	public static final String BANK_ACCOUNT_NUMBER = "bank.account_number";
 	public static final String BANK_ACCOUNT_NAME = "bank.account_name";
+	/** Lưu ý nạp tiền admin tự viết, khách thấy trên trang Ví. */
+	public static final String TOPUP_NOTICE = "topup.notice";
+	public static final int TOPUP_NOTICE_MAX = 500;
 
 	private final SettingRepository repo;
 
@@ -39,11 +42,11 @@ public class SettingsService {
 		repo.findById(key).ifPresentOrElse(s -> s.setValue(value), () -> repo.save(new Setting(key, value)));
 	}
 
-	public record BankInfo(String bankName, String accountNumber, String accountName) {
+	public record BankInfo(String bankName, String accountNumber, String accountName, String notice) {
 	}
 
 	@Transactional(readOnly = true)
 	public BankInfo bankInfo() {
-		return new BankInfo(get(BANK_NAME), get(BANK_ACCOUNT_NUMBER), get(BANK_ACCOUNT_NAME));
+		return new BankInfo(get(BANK_NAME), get(BANK_ACCOUNT_NUMBER), get(BANK_ACCOUNT_NAME), get(TOPUP_NOTICE));
 	}
 }

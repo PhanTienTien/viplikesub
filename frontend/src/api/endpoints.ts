@@ -1,4 +1,4 @@
-import { api, type Role } from './client'
+import { api, apiObjectUrl, apiUpload, type Role } from './client'
 
 /** Tiền luôn là chuỗi thập phân scale 2 từ server, ví dụ "200000.00". Không tính tiền bằng number. */
 export type Money = string
@@ -51,6 +51,8 @@ export interface Topup {
   note: string | null
   createdAt: string
   reviewedAt: string | null
+  senderName: string | null
+  senderBank: string | null
 }
 
 export interface AdminTopup extends Topup {
@@ -64,6 +66,25 @@ export interface TopupInfo {
   accountName: string
   min: Money
   max: Money
+  /** Lúc admin cập nhật ảnh QR; null = chưa có ảnh. */
+  qrVersion: string | null
+  /** Lưu ý nạp tiền admin tự viết; rỗng = không có. */
+  notice: string
+}
+
+/** Đầu trang Ví: hạng, tổng đã nạp (yêu cầu đã duyệt), tên / ngân hàng chuyển đã lưu. */
+export interface WalletSummary {
+  tier: Tier
+  totalTopup: Money
+  senderName: string | null
+  senderBank: string | null
+}
+
+export interface NewTopup {
+  amount: string
+  senderName: string
+  senderBank: string
+  remember: boolean
 }
 
 export interface AdminUser {
@@ -83,6 +104,11 @@ export interface BankInfo {
   bankName: string
   accountNumber: string
   accountName: string
+  notice: string
+}
+
+export interface BankSettings extends BankInfo {
+  qrVersion: string | null
 }
 
 export const authApi = {
@@ -128,9 +154,14 @@ export const meApi = {
   updateProfile: (email: string) => api<Profile>('PUT', '/api/me', { body: { email } }),
   balance: () => api<{ balance: Money }>('GET', '/api/me/wallet'),
   transactions: (page: number) => api<Page<WalletTx>>('GET', '/api/me/wallet/transactions', { query: { page, size: 20 } }),
-  topups: (page: number) => api<Page<Topup>>('GET', '/api/me/topups', { query: { page, size: 10 } }),
-  createTopup: (amount: string) => api<Topup>('POST', '/api/me/topups', { body: { amount } }),
+  walletSummary: () => api<WalletSummary>('GET', '/api/me/wallet/summary'),
+  /** from / to: ngày YYYY-MM-DD (giờ Việt Nam), tính cả 2 đầu; rỗng = không giới hạn. */
+  topups: (page: number, from = '', to = '') => api<Page<Topup>>('GET', '/api/me/topups', { query: { page, size: 10, from, to } }),
+  topupTotal: (from = '', to = '') => api<{ approvedTotal: Money }>('GET', '/api/me/topups/total', { query: { from, to } }),
+  createTopup: (t: NewTopup) => api<Topup>('POST', '/api/me/topups', { body: t }),
   topupInfo: () => api<TopupInfo>('GET', '/api/topup-info'),
+  /** Ảnh QR tài khoản nhận tiền (cần đăng nhập) → object URL; chưa có ảnh → null. */
+  topupQr: (version: string) => apiObjectUrl(`/api/topup-qr?v=${encodeURIComponent(version)}`),
 }
 
 export interface UserFilter {
@@ -156,8 +187,10 @@ export const adminApi = {
   topups: (f: TopupFilter) => api<Page<AdminTopup>>('GET', '/api/admin/topups', { query: { ...f, size: 20 } }),
   approveTopup: (id: number, note: string) => api<Topup>('POST', `/api/admin/topups/${id}/approve`, { body: { note } }),
   rejectTopup: (id: number, reason: string) => api<Topup>('POST', `/api/admin/topups/${id}/reject`, { body: { reason } }),
-  bank: () => api<BankInfo>('GET', '/api/admin/settings/bank'),
-  updateBank: (b: BankInfo) => api<BankInfo>('PUT', '/api/admin/settings/bank', { body: b }),
+  bank: () => api<BankSettings>('GET', '/api/admin/settings/bank'),
+  updateBank: (b: BankInfo) => api<BankSettings>('PUT', '/api/admin/settings/bank', { body: b }),
+  uploadQr: (file: File) => apiUpload<{ qrVersion: string }>('PUT', '/api/admin/settings/bank/qr', file),
+  deleteQr: () => api<{ qrVersion: null }>('DELETE', '/api/admin/settings/bank/qr'),
   setTier: (id: number, tier: Tier, reason: string) => api<void>('PUT', `/api/admin/users/${id}/tier`, { body: { tier, reason } }),
 }
 

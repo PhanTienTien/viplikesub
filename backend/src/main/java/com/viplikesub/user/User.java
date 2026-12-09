@@ -50,6 +50,13 @@ public class User {
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
 
+	/** Tên tài khoản chuyển tiền khách lưu cho lần nạp sau. */
+	@Column(name = "topup_sender_name", length = 100)
+	private String topupSenderName;
+
+	@Column(name = "topup_sender_bank", length = 100)
+	private String topupSenderBank;
+
 	protected User() {
 	}
 
@@ -124,5 +131,18 @@ public class User {
 
 	public LocalDateTime getCreatedAt() {
 		return createdAt;
+	}
+
+	public String getTopupSenderName() {
+		return topupSenderName;
+	}
+
+	public String getTopupSenderBank() {
+		return topupSenderBank;
+	}
+
+	public void rememberTopupSender(String name, String bank) {
+		this.topupSenderName = name;
+		this.topupSenderBank = bank;
 	}
 }

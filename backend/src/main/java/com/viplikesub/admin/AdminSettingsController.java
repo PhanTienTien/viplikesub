@@ -3,8 +3,10 @@ package com.viplikesub.admin;
 import java.math.BigDecimal;
 import java.util.Map;
 
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,8 +18,10 @@ import com.viplikesub.alert.TelegramSender;
 import com.viplikesub.audit.AuditService;
 import com.viplikesub.auth.AuthUser;
 import com.viplikesub.common.ApiException;
+import com.viplikesub.common.Times;
 import com.viplikesub.settings.SettingsService;
 import com.viplikesub.settings.SettingsService.BankInfo;
+import com.viplikesub.settings.SiteImageService;
 import com.viplikesub.settings.SiteSettingsService;
 import com.viplikesub.settings.SiteSettingsService.AdminSettings;
 
@@ -34,9 +38,11 @@ public class AdminSettingsController {
 	private final SiteSettingsService site;
 	private final TelegramSender telegram;
 	private final AuditService audit;
+	private final SiteImageService images;
 
 	public AdminSettingsController(SettingsService settings, SiteSettingsService site, TelegramSender telegram,
-			AuditService audit) {
+			AuditService audit, SiteImageService images) {
+		this.images = images;
 		this.settings = settings;
 		this.site = site;
 		this.telegram = telegram;
@@ -46,7 +52,16 @@ public class AdminSettingsController {
 	public record BankRequest(
 			@NotBlank(message = "Vui lòng nhập tên ngân hàng") @Size(max = 100, message = "Quá dài") String bankName,
 			@NotBlank(message = "Vui lòng nhập số tài khoản") @Size(max = 50, message = "Quá dài") String accountNumber,
-			@NotBlank(message = "Vui lòng nhập chủ tài khoản") @Size(max = 100, message = "Quá dài") String accountName) {
+			@NotBlank(message = "Vui lòng nhập chủ tài khoản") @Size(max = 100, message = "Quá dài") String accountName,
+			@Size(max = SettingsService.TOPUP_NOTICE_MAX, message = "Lưu ý tối đa 500 ký tự") String notice) {
+	}
+
+	/** Thông tin ngân hàng + lưu ý; qrVersion: lúc cập nhật ảnh QR, null khi chưa có ảnh. */
+	public record BankResponse(String bankName, String accountNumber, String accountName, String notice,
+			String qrVersion) {
+	}
+
+	public record QrResponse(String qrVersion) {
 	}
 
 	/** Không bao giờ trả token Telegram, chỉ cho biết đã cấu hình hay chưa. */
@@ -90,19 +105,39 @@ public class AdminSettingsController {
 	}
 
 	@GetMapping("/bank")
-	public BankInfo bank() {
-		return settings.bankInfo();
+	public BankResponse bank() {
+		return bankResponse(settings.bankInfo());
+	}
+
+	private BankResponse bankResponse(BankInfo b) {
+		return new BankResponse(b.bankName(), b.accountNumber(), b.accountName(), b.notice(),
+				images.updatedAt(SiteImageService.TOPUP_QR).map(Times::iso).orElse(null));
+	}
+
+	/** Tải lên / thay ảnh QR: thân request là nội dung file ảnh (PNG, JPEG, WebP; tối đa 1 MB). */
+	@PutMapping(path = "/bank/qr", consumes = MediaType.ALL_VALUE)
+	public QrResponse uploadQr(@AuthenticationPrincipal AuthUser me, @RequestBody(required = false) byte[] data) {
+		return new QrResponse(Times.iso(images.put(SiteImageService.TOPUP_QR, data, me.id()).updatedAt()));
+	}
+
+	@DeleteMapping("/bank/qr")
+	public QrResponse deleteQr(@AuthenticationPrincipal AuthUser me) {
+		if (!images.delete(SiteImageService.TOPUP_QR, me.id())) {
+			throw ApiException.notFound("Chưa có ảnh QR");
+		}
+		return new QrResponse(null);
 	}
 
 	@PutMapping("/bank")
 	@Transactional
-	public BankInfo updateBank(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody BankRequest req) {
+	public BankResponse updateBank(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody BankRequest req) {
 		BankInfo before = settings.bankInfo();
 		settings.set(SettingsService.BANK_NAME, req.bankName().trim());
 		settings.set(SettingsService.BANK_ACCOUNT_NUMBER, req.accountNumber().trim());
 		settings.set(SettingsService.BANK_ACCOUNT_NAME, req.accountName().trim());
+		settings.set(SettingsService.TOPUP_NOTICE, req.notice() == null ? "" : req.notice().trim());
 		BankInfo after = settings.bankInfo();
 		audit.record(me.id(), "SETTINGS_BANK", "settings", "bank", null, "before=" + before + ";after=" + after);
-		return after;
+		return bankResponse(after);
 	}
 }

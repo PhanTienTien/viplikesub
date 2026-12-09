@@ -45,11 +45,20 @@ public class TopupRequest {
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
 
+	@Column(name = "sender_name", length = 100)
+	private String senderName;
+
+	@Column(name = "sender_bank", length = 100)
+	private String senderBank;
+
 	protected TopupRequest() {
 	}
 
-	TopupRequest(Long userId, String code, BigDecimal amount, LocalDateTime createdAt) {
+	TopupRequest(Long userId, String code, BigDecimal amount, String senderName, String senderBank,
+			LocalDateTime createdAt) {
 		this.userId = userId;
+		this.senderName = senderName;
+		this.senderBank = senderBank;
 		this.code = code;
 		this.amount = amount;
 		this.status = TopupStatus.PENDING;
@@ -90,5 +99,13 @@ public class TopupRequest {
 
 	public LocalDateTime getCreatedAt() {
 		return createdAt;
+	}
+
+	public String getSenderName() {
+		return senderName;
+	}
+
+	public String getSenderBank() {
+		return senderBank;
 	}
 }
