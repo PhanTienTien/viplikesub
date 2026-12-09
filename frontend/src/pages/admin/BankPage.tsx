@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminApi, meApi, type BankInfo, type BankSettings } from '../../api/endpoints'
 import { Button, Card, ConfirmDialog, ErrorNote, Field, PageTitle, TextArea } from '../../components/ui'
 import { fieldError } from '../../components/table'
 import { formatDate } from '../../lib/format'
+import { BlobImage } from '../../components/BlobImage'
 
 const MAX_QR_BYTES = 1024 * 1024
 const QR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -13,6 +14,12 @@ export function BankPage() {
   return (
     <>
       <PageTitle sub="Khách thấy thông tin này ở trang Ví khi nạp tiền">Tài khoản nhận tiền</PageTitle>
+      {bank.data && !bank.data.accountNumber ? (
+        <p className="mb-4 max-w-4xl rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="bank-missing">
+          Chưa lưu số tài khoản nhận tiền: khách {bank.data.qrVersion ? 'chỉ thấy mã QR, không có số tài khoản để sao chép' : 'chưa thấy cách nạp tiền'}. Nhập
+          thông tin ngân hàng rồi bấm Lưu.
+        </p>
+      ) : null}
       <div className="grid max-w-4xl gap-4 lg:grid-cols-2">
         <Card title="Thông tin ngân hàng">
           <ErrorNote error={bank.error} />
@@ -78,13 +85,7 @@ function BankForm({ initial }: { initial: BankSettings }) {
 
 function QrPreview({ version }: { version: string }) {
   const q = useQuery({ queryKey: ['topup-qr', version], queryFn: () => meApi.topupQr(version), staleTime: Infinity, gcTime: 0 })
-  useEffect(() => {
-    const url = q.data
-    return () => {
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [q.data])
-  return q.data ? <img src={q.data} alt="Mã QR đang dùng" className="size-48 rounded-lg object-contain ring-1 ring-stone-200" data-testid="admin-qr-preview" /> : null
+  return q.data ? <BlobImage blob={q.data} alt="Mã QR đang dùng" className="size-48 rounded-lg object-contain ring-1 ring-stone-200" data-testid="admin-qr-preview" /> : null
 }
 
 function QrUpload({ version }: { version: string | null }) {

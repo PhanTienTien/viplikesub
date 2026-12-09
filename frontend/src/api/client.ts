@@ -115,12 +115,12 @@ export async function apiUpload<T>(method: 'PUT' | 'POST', path: string, file: B
 }
 
 /** Tải file nhị phân cần đăng nhập (VD ảnh QR) thành object URL để gán cho <img>. Không có (404) → null. */
-export async function apiObjectUrl(path: string): Promise<string | null> {
+export async function apiBlob(path: string): Promise<Blob | null> {
   const headers: Record<string, string> = {}
   const session = loadSession()
   if (session) headers.Authorization = `Bearer ${session.token}`
   const res = await fetch(path, { headers })
   if (res.status === 404) return null
   if (!res.ok) throw new ApiError(res.status, 'error', 'Không tải được ảnh')
-  return URL.createObjectURL(await res.blob())
+  return res.blob()
 }

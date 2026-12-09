@@ -6,6 +6,7 @@ import { fieldError, td, tdNum, th } from '../components/table'
 import { formatDate, formatVnd, parseWholeVnd } from '../lib/format'
 import { tierLabel, topupStatus, txType } from '../lib/labels'
 import { OTHER_BANK, SENDER_BANKS } from '../lib/banks'
+import { BlobImage } from '../components/BlobImage'
 
 export function WalletPage() {
   const balance = useQuery({ queryKey: ['me', 'balance'], queryFn: meApi.balance })
@@ -37,7 +38,7 @@ export function WalletPage() {
         <div className="flex flex-col gap-4">
           <ReceivingAccount info={info.data} error={info.error} />
           {summary.data ? <TopupForm info={info.data} saved={summary.data} onCreated={setCreated} /> : null}
-          {created ? <TransferInstructions topup={created} /> : null}
+          {created ? <TransferInstructions topup={created} qrVersion={info.data?.qrVersion ?? null} /> : null}
         </div>
         <TopupHistory />
       </div>
@@ -80,41 +81,37 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 }
 
 /** Ảnh QR (cần đăng nhập nên tải bằng fetch rồi gán object URL). */
-function QrImage({ version }: { version: string }) {
+function QrImage({ version, testId = 'topup-qr', size = 'size-56' }: { version: string; testId?: string; size?: string }) {
   const q = useQuery({ queryKey: ['topup-qr', version], queryFn: () => meApi.topupQr(version), staleTime: Infinity, gcTime: 0 })
-  useEffect(() => {
-    const url = q.data
-    return () => {
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [q.data])
   if (!q.data) return null
-  return <img src={q.data} alt="Mã QR tài khoản nhận tiền" className="mx-auto size-56 rounded-lg object-contain ring-1 ring-stone-200" data-testid="topup-qr" />
+  return <BlobImage blob={q.data} alt="Mã QR tài khoản nhận tiền" className={`mx-auto ${size} rounded-lg object-contain ring-1 ring-stone-200`} data-testid={testId} />
 }
 
 function ReceivingAccount({ info, error }: { info?: TopupInfo; error: unknown }) {
   return (
     <Card title="Tài khoản nhận tiền">
       <ErrorNote error={error} />
-      {info && !info.accountNumber ? <p className="text-sm text-stone-600">Website chưa cập nhật tài khoản nhận tiền, vui lòng liên hệ hỗ trợ</p> : null}
-      {info && info.accountNumber ? (
+      {info && !info.accountNumber && !info.qrVersion ? <p className="text-sm text-stone-600">Website chưa cập nhật tài khoản nhận tiền, vui lòng liên hệ hỗ trợ</p> : null}
+      {info && (info.accountNumber || info.qrVersion) ? (
         <div className="flex flex-col gap-4">
           <p className="text-center text-sm">
             Nạp tối thiểu: <strong className="money text-red-700">{formatVnd(info.min)}</strong> · Nạp tối đa:{' '}
             <strong className="money text-red-700">{formatVnd(info.max)}</strong>
           </p>
           {info.qrVersion ? <QrImage version={info.qrVersion} /> : null}
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm" data-testid="receiving-account">
-            <dt className="text-stone-500">Ngân hàng</dt>
-            <dd>{info.bankName}</dd>
-            <dt className="text-stone-500">Số tài khoản</dt>
-            <dd>
-              <span className="money text-base font-medium text-accent">{info.accountNumber}</span>
-              <CopyButton value={info.accountNumber} label="số tài khoản" />
-            </dd>
-            <dt className="text-stone-500">Chủ tài khoản</dt>
-            <dd className="font-medium">{info.accountName}</dd>
-          </dl>
+          {info.accountNumber ? (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm" data-testid="receiving-account">
+              <dt className="text-stone-500">Ngân hàng</dt>
+              <dd>{info.bankName}</dd>
+              <dt className="text-stone-500">Số tài khoản</dt>
+              <dd>
+                <span className="money text-base font-medium text-accent">{info.accountNumber}</span>
+                <CopyButton value={info.accountNumber} label="số tài khoản" />
+              </dd>
+              <dt className="text-stone-500">Chủ tài khoản</dt>
+              <dd className="font-medium">{info.accountName}</dd>
+            </dl>
+          ) : null}
           <p className="text-sm font-medium text-red-700">
             Tạo yêu cầu nạp bên dưới để nhận nội dung chuyển khoản. Nhập ĐÚNG nội dung khi chuyển (mã QR không có sẵn nội dung), sai nội dung sẽ chậm cộng tiền.
           </p>
@@ -207,10 +204,16 @@ function TopupForm({ info, saved, onCreated }: { info?: TopupInfo; saved: Wallet
   )
 }
 
-function TransferInstructions({ topup }: { topup: Topup }) {
+function TransferInstructions({ topup, qrVersion }: { topup: Topup; qrVersion: string | null }) {
   const wholeAmount = topup.amount.replace(/\.00$/, '')
   return (
     <Card title="Thông tin chuyển khoản">
+      {qrVersion ? (
+        <div className="mb-4">
+          <QrImage version={qrVersion} testId="transfer-qr" size="size-48" />
+          <p className="mt-2 text-center text-xs text-stone-500">Quét mã, nhập số tiền và nội dung bên dưới</p>
+        </div>
+      ) : null}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-stone-500">Số tiền</dt>
         <dd>

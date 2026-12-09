@@ -4,9 +4,25 @@ import re
 import struct
 import zlib
 
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, BrowserContext, Route, expect
 
+from test_caddy_csp import CADDYFILE
 from test_cp1_wallet import login, register
+
+
+def with_prod_csp(ctx: BrowserContext) -> BrowserContext:
+    """Gắn CSP y như Caddy ở production vào mọi trang HTML (E2E không chạy qua Caddy)."""
+    csp = re.search(r'Content-Security-Policy\s+"([^"]+)"', CADDYFILE.read_text(encoding="utf-8")).group(1)
+
+    def handle(route: Route) -> None:
+        if route.request.resource_type != "document":
+            route.continue_()
+            return
+        resp = route.fetch()
+        route.fulfill(response=resp, headers={**resp.headers, "content-security-policy": csp})
+
+    ctx.route("**/*", handle)
+    return ctx
 
 
 def tiny_png() -> bytes:
@@ -19,7 +35,7 @@ def tiny_png() -> bytes:
 
 
 def test_topup_qr_and_sender(browser: Browser, stack) -> None:
-    admin_ctx, customer_ctx = browser.new_context(), browser.new_context()
+    admin_ctx, customer_ctx = with_prod_csp(browser.new_context()), with_prod_csp(browser.new_context())
     admin, customer = admin_ctx.new_page(), customer_ctx.new_page()
     try:
         login(admin, stack.base_url, stack.admin_username, stack.admin_password)
@@ -40,7 +56,18 @@ def test_topup_qr_and_sender(browser: Browser, stack) -> None:
         qr_input.set_input_files(files=[{"name": "qr.png", "mimeType": "image/png", "buffer": tiny_png()}])
         expect(admin.get_by_text("Đã lưu ảnh QR")).to_be_visible()
         expect(admin.get_by_test_id("admin-qr-preview")).to_be_visible()
+        assert admin.get_by_test_id("admin-qr-preview").evaluate("img => img.naturalWidth") == 2
         expect(admin.get_by_role("button", name="Thay ảnh QR")).to_be_visible()
+
+        # Admin chuyển sang trang khách trong cùng phiên (không tải lại trang): QR ở Ví vẫn hiện được.
+        admin.get_by_role("link", name="Về trang khách").click()
+        admin.get_by_role("link", name="Ví", exact=True).first.click()
+        expect(admin.get_by_test_id("topup-qr")).to_be_visible()
+        admin.wait_for_function("() => document.querySelector('[data-testid=topup-qr]')?.naturalWidth === 2")
+        admin.go_back()
+        admin.go_back()
+        expect(admin.get_by_test_id("admin-qr-preview")).to_be_visible()
+        admin.wait_for_function("() => document.querySelector('[data-testid=admin-qr-preview]')?.naturalWidth === 2")
 
         # Khách vào Ví: thấy ngay tài khoản nhận tiền, QR, hạn mức, lưu ý, hạng và tổng đã nạp.
         username, _ = register(customer, stack.base_url)
@@ -49,7 +76,7 @@ def test_topup_qr_and_sender(browser: Browser, stack) -> None:
         expect(account).to_contain_text("0987654321")
         expect(account).to_contain_text("NGUYEN VAN ADMIN")
         expect(customer.get_by_test_id("topup-qr")).to_be_visible()
-        assert customer.get_by_test_id("topup-qr").evaluate("img => img.naturalWidth") == 2
+        customer.wait_for_function("() => document.querySelector('[data-testid=topup-qr]')?.naturalWidth === 2")
         expect(customer.get_by_test_id("topup-notice")).to_have_text("Tiền được cộng trong 5-15 phút. Hỗ trợ Zalo 0900000000")
         expect(customer.get_by_text("Nạp tối thiểu")).to_contain_text("10.000đ")
         expect(customer.get_by_test_id("wallet-tier")).to_have_text("Thường")
@@ -62,6 +89,9 @@ def test_topup_qr_and_sender(browser: Browser, stack) -> None:
         customer.get_by_label("Ngân hàng chuyển (không bắt buộc)").select_option("MB Bank")
         customer.get_by_role("button", name="Tạo yêu cầu nạp").click()
         code_el = customer.get_by_test_id("topup-code")
+        # Khung hướng dẫn chuyển khoản có luôn mã QR (như smm17), ảnh tải được thật.
+        expect(customer.get_by_test_id("transfer-qr")).to_be_visible()
+        customer.wait_for_function("() => document.querySelector('[data-testid=transfer-qr]')?.naturalWidth === 2")
         expect(code_el).to_have_text(re.compile(r"^NAP[A-Z2-7]{6}$"))
         code1 = code_el.inner_text()
         expect(customer.get_by_text("Lưu ý: nhập ĐÚNG nội dung")).to_contain_text(code1)
